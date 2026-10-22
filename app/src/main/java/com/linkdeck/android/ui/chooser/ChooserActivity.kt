@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
 import com.linkdeck.android.R
 import com.linkdeck.android.core.cleaner.TrackingParameterCleaner
 import com.linkdeck.android.core.inspector.LinkInspectionData
@@ -43,6 +44,7 @@ class ChooserActivity : BaseActivity() {
     private var chooserSheet: ChooserBottomSheet? = null
     private var isLaunchingTarget = false
     private var currentResolutionJob: Job? = null
+    private val session by lazy { ViewModelProvider(this)[ChooserSession::class.java] }
     private val redirectResolver by lazy {
         RedirectResolver(
             hopInterceptor = { url ->
@@ -62,6 +64,13 @@ class ChooserActivity : BaseActivity() {
         if (existingFragment != null) {
             chooserSheet = existingFragment
             bindSheetCallbacks(existingFragment)
+            val content = session.content
+            val input = session.input
+            when {
+                content != null -> existingFragment.setLinkData(content, session.usingOriginal)
+                input != null -> processValidLink(input, allowAutomaticRouting = false)
+                else -> handleIncomingIntent(intent)
+            }
         } else {
             handleIncomingIntent(intent)
         }
@@ -74,6 +83,7 @@ class ChooserActivity : BaseActivity() {
     }
 
     private fun handleIncomingIntent(intent: Intent?) {
+        chooserSheet?.dismissInspector()
         val sanitizationResult = IntentSanitizer.sanitizeIntent(intent)
 
         when (sanitizationResult) {
@@ -86,16 +96,17 @@ class ChooserActivity : BaseActivity() {
         }
     }
 
-    private fun processValidLink(link: SanitizedLink) {
+    private fun processValidLink(link: SanitizedLink, allowAutomaticRouting: Boolean = true) {
         currentResolutionJob?.cancel()
-        chooserSheet?.dismissAllowingStateLoss()
-
-        val sheet = ChooserBottomSheet.newInstance().apply {
-            setLoadingData(link)
+        session.input = link
+        session.content = null
+        session.usingOriginal = false
+        val sheet = chooserSheet ?: ChooserBottomSheet.newInstance().also {
+            bindSheetCallbacks(it)
+            chooserSheet = it
+            it.show(supportFragmentManager, ChooserBottomSheet.TAG)
         }
-        bindSheetCallbacks(sheet)
-        chooserSheet = sheet
-        sheet.show(supportFragmentManager, ChooserBottomSheet.TAG)
+        sheet.setLoadingData(link)
 
         currentResolutionJob = lifecycleScope.launch {
             var processedLink = link
@@ -160,7 +171,7 @@ class ChooserActivity : BaseActivity() {
                 }
             }
 
-            val isAutoRouting = appSettingsStore.isAutomaticRoutingEnabled
+            val isAutoRouting = allowAutomaticRouting && appSettingsStore.isAutomaticRoutingEnabled
 
             // Step 4: Evaluate explicit Phase 4 Routing Rules (highest priority)
             val matchingRule = RoutingRuleMatcher.findBestMatch(candidateLink, ruleStore.getRules())
@@ -222,7 +233,7 @@ class ChooserActivity : BaseActivity() {
                 targetApp = null
             )
 
-            sheet.setLinkData(
+            val content = ChooserContent(
                 link = candidateLink,
                 openTargets = openTargets,
                 shareTargets = shareTargets,
@@ -232,6 +243,8 @@ class ChooserActivity : BaseActivity() {
                 inspectionData = inspectionData,
                 allowRememberChoices = appSettingsStore.isRememberChoicesEnabled
             )
+            session.content = content
+            sheet.setLinkData(content)
         }
     }
 
@@ -242,8 +255,13 @@ class ChooserActivity : BaseActivity() {
         sheet.onShareRequested = { target, link ->
             handleShareSelection(target, link)
         }
+        sheet.onUrlEdited = { link ->
+            // Applying an edit returns to the chooser even when a saved app matches.
+            processValidLink(link, allowAutomaticRouting = false)
+        }
+        sheet.onOriginalSelectionChanged = { session.usingOriginal = it }
         sheet.onDismissed = {
-            if (!isFinishing && !isLaunchingTarget) finish()
+            if (!isChangingConfigurations && !isFinishing && !isLaunchingTarget) finish()
         }
     }
 
@@ -284,12 +302,15 @@ class ChooserActivity : BaseActivity() {
 
     private fun showError(message: String) {
         currentResolutionJob?.cancel()
-        chooserSheet?.dismissAllowingStateLoss()
-        chooserSheet = ChooserBottomSheet.newInstance().apply {
-            setErrorData(message)
-            onDismissed = { if (!isFinishing) finish() }
-            show(supportFragmentManager, ChooserBottomSheet.TAG)
+        session.input = null
+        session.content = null
+        session.usingOriginal = false
+        val sheet = chooserSheet ?: ChooserBottomSheet.newInstance().also {
+            bindSheetCallbacks(it)
+            chooserSheet = it
+            it.show(supportFragmentManager, ChooserBottomSheet.TAG)
         }
+        sheet.setErrorData(message)
     }
 
     override fun onDestroy() {

@@ -1,6 +1,7 @@
 package com.linkdeck.android.core.network
 
 import com.linkdeck.android.core.model.SanitizedLink
+import com.linkdeck.android.core.cleaner.QueryCleaningProtection
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
@@ -8,6 +9,7 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.UnknownHostException
+import java.net.URLDecoder
 import java.util.Locale
 import javax.net.ssl.SSLException
 
@@ -60,7 +62,7 @@ class RedirectResolver(
                 )
             }
 
-            // Normalization strips terminal slashes and empty fragments to catch loops
+            // Fragments are not sent to the server; trailing slashes remain distinct routes.
             val normalizedForCycle = normalizeForCycle(currentUrl)
             if (!visitedUrls.add(normalizedForCycle)) {
                 return@withContext RedirectResult.Error(
@@ -81,6 +83,13 @@ class RedirectResolver(
                     errorType = RedirectErrorType.MALFORMED_URL,
                     message = "Invalid URL format: ${e.message}",
                     hops = hops
+                )
+            }
+
+            if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https")) {
+                return@withContext RedirectResult.Error(
+                    originalUrl, currentUrl, RedirectErrorType.UNSUPPORTED_SCHEME,
+                    "Only HTTP and HTTPS redirects are supported", hops
                 )
             }
 
@@ -113,6 +122,15 @@ class RedirectResolver(
                     message = "Missing host authority",
                     hops = hops
                 )
+            }
+
+            val queryKeys = uri.rawQuery.orEmpty().split('&', ';').map {
+                runCatching { URLDecoder.decode(it.substringBefore('='), "UTF-8") }.getOrDefault("")
+            }
+            // A probe must not consume a login token or trigger an unsubscribe action before the user opens it.
+            if (QueryCleaningProtection.hasSensitiveAction(uri, queryKeys)) {
+                return@withContext if (hops.isEmpty()) RedirectResult.NoRedirect(currentUrl)
+                else RedirectResult.Success(originalUrl, currentUrl, hops)
             }
 
             val resolvedAddresses = try {
@@ -151,6 +169,11 @@ class RedirectResolver(
             val response = try {
                 // Direct GET with immediate stream closure avoids HEAD 200 false-negatives
                 transport.requestHop(currentUrl, "GET", hopConnectTimeout, hopReadTimeout)
+            } catch (e: UnsafeDestinationException) {
+                return@withContext RedirectResult.Error(
+                    originalUrl, currentUrl, RedirectErrorType.BLOCKED_PRIVATE_ADDRESS,
+                    e.message ?: "Unsafe network destination", hops
+                )
             } catch (e: SocketTimeoutException) {
                 return@withContext RedirectResult.Error(
                     originalUrl = originalUrl,
@@ -279,7 +302,7 @@ class RedirectResolver(
     }
 
     private fun normalizeForCycle(url: String): String {
-        return url.trim().removeSuffix("#").removeSuffix("/")
+        return url.substringBefore('#')
     }
 
     companion object {

@@ -1,0 +1,6 @@
+- Copy links from the chooser or edit them in Link Inspector.
+- Expanded tracking cleanup with safeguards for signed links and account actions.
+- CNAME checks are on by default; saved choices are preserved. Fixed the empty DNS section when disabled.
+- Improved certificate status messages, keyboard spacing, and large-text layouts.
+- Fixed clipboard and QR handling.
+- Added open-license fonts with migration from previous selections.

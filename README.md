@@ -70,15 +70,16 @@ Direct Link: [https://play.google.com/store/apps/details?id=com.linkdeck.android
 | **On-Device De-AMPing Engine** | Automatically unrolls Google AMP viewers (`google.com/amp/s/...`), AMP Project CDN caches (`*.cdn.ampproject.org`), Cloudflare/Bing AMP caches, and publisher subdomains (`amp.reddit.com`) into canonical publisher URLs with zero network calls, immediately unlocking native Android app discovery. |
 | **On-Device Redirect Resolver** | Unfurls redirect chains on-device with bounded hop limits, timeouts, and cycle detection. |
 | **SSRF & Private Network Shield** | Automatically blocks private IPv4/IPv6 ranges (`127.0.0.0/8`, `10.0.0.0/8`, `192.168.0.0/16`, `169.254.0.0/16`, `fc00::/7`, `fe80::/10`, CGNAT, IPv4-mapped IPv6) and dangerous ports. |
-| **Smart Tracking Cleaner** | Strips tracking tags while preserving functional application parameters, percent-encoding, parameter order, and URL fragments. |
+| **Smart Tracking Cleaner** | Removes recognized campaign tags and site-specific trackers, including Amazon product ad parameters. Keeps product options, search filters, encoding, parameter order, and fragments; skips recognized signed and authentication URLs. See [cleaning rules](docs/url-cleaning.md). |
+| **Copy & Edit URLs** | Copy the active URL from the chooser, or edit it in Link details. Applying an edit checks the new destination and refreshes available apps before you choose where to open it. |
 | **Deterministic Routing Rules** | Create custom domain and wildcard path rules (`youtube.com/shorts/*`) to automatically route links to preferred apps. |
 | **Per-Domain Saved Preferences** | Choose "Always" or "Just once" per domain with runtime package validation and one-tap "Forget" management. |
 | **On-Demand TLS Certificate Inspector** | Probes X.509 certificates, TLS protocols (`TLSv1.3`), cipher suites, issuer CA, subject SANs, validity window, and 1-tap copyable SHA-256 fingerprint on-demand. |
 | **On-Device Threat & Phishing Heuristics** | Detects Punycode / IDN homoglyph spoofing (`xn--...`), deceptive userinfo credentials, raw IP hosts, and cleartext HTTP with zero cloud calls. |
-| **DNS CNAME Cloaking Detector** | Inspects DNS CNAME chains in Link Inspector to uncover third-party tracking networks disguised as first-party subdomains. |
+| **DNS CNAME Cloaking Detector** | Optional hostname-only checks through Quad9 identify aliases pointing to known tracking services. On by default. |
 | **Share Sheet Link Cleaner** | Share links directly to LinkDeck from any app (YouTube, Instagram, X) to strip tracking tokens and forward clean links in 1 tap, with an optional toggle to keep original link. |
 | **Link Inspector & Redaction** | Inspect redirect hops, HTTP status codes, and routing explanations with sensitive parameter redaction (`token=[redacted]`, `code=[redacted]`). |
-| **Material You & Typography** | Full Material Design 3 Monet dynamic wallpaper tinting and 6 curated modern typefaces (Satoshi, Outfit, General Sans, Cabinet Grotesk, Space Grotesk, Plus Jakarta Sans). |
+| **Material You & Typography** | Full Material Design 3 Monet dynamic wallpaper tinting and 6 curated modern typefaces (Inter, Outfit, Manrope, DM Sans, Space Grotesk, Plus Jakarta Sans). |
 | **Dedicated 2-Tab Features Guide** | Built-in complete guide covering everyday user privacy walkthroughs and in-depth technical security architecture. |
 | **Interactive Walkthrough** | Built-in 4-slide onboarding guide for new users, replayable anytime from Settings. |
 | **Offline QR Code Scanner &amp; Shield** | High-performance, 100% on-device CameraX &amp; ZXing scanner that intercepts physical QR codes, sanitizes trackers, unrolls AMP links, and evaluates phishing heuristics before opening (anti-quishing protection). Also supports scanning QR codes directly from gallery images and screenshots offline. |
@@ -90,14 +91,16 @@ Direct Link: [https://play.google.com/store/apps/details?id=com.linkdeck.android
 
 ## Privacy & Security Architecture
 
-LinkDeck is engineered with strict local-first security boundaries:
+LinkDeck keeps cleaning and routing rules on the device:
 
-- **100% On-Device Processing**: All link sanitization, redirect resolution, parameter stripping, and rule matching execute locally on your device.
-- **Zero Telemetry / Zero Cloud Backend**: No analytics SDKs, crash reporters, tracking pixels, or remote databases.
-- **Zero Browsing History**: Inspected URLs and diagnostic logs are ephemeral in-memory objects discarded immediately upon sheet dismissal.
-- **No WebView / Remote Code Execution**: LinkDeck contains no `WebView`, JavaScript evaluation engine, or remote HTML parser.
-- **Backup Isolation**: Saved rules and preferences are excluded from Android cloud backups via `backup_rules.xml` and `data_extraction_rules.xml`.
-- **Minimal Permissions**: Requests only `android.permission.INTERNET` solely for on-device HTTP redirect resolution. Does **not** request `QUERY_ALL_PACKAGES`, Accessibility services, Overlay permissions, or external storage access.
+- **Local cleaning**: Parameter removal, de-AMPing, and rule matching use local code. Enabled redirect checks make requests to the selected link and its redirect destinations.
+- **No telemetry backend**: No analytics, advertising, or remote crash-reporting SDKs.
+- **Local saved data**: No automatic browsing-history database. Widget links and routing choices are saved only when requested.
+- **No WebView**: LinkDeck does not render remote pages or execute JavaScript.
+- **Backup isolation**: App storage is excluded from Android cloud backup and device transfer.
+- **Scoped permissions**: Internet for enabled network checks and optional camera access for QR scanning. No QUERY_ALL_PACKAGES, Accessibility service, overlay, or storage permission.
+
+Read the [privacy policy](PRIVACY.md) for network destinations, clipboard handling, and local storage details.
 
 ---
 
@@ -124,7 +127,9 @@ LinkDeck includes an interactive 4-slide onboarding guide introducing users to:
 ## System Requirements
 
 - **Operating System**: Android 10 (API 29) through Android 16 (API 36)
-- **Architecture**: 100% Kotlin / JVM bytecode (fully compatible with 16 KB page-size Android 15/16 devices with zero native `.so` dependencies).
+- **Architecture**: Kotlin application code with CameraX native libraries for ARM and x86 devices. APK checks verify 16 KB library alignment for Android 15/16.
+
+See [Android compatibility testing](docs/android-compatibility.md) for the API matrix and manufacturer device checks.
 
 ---
 
@@ -136,7 +141,7 @@ LinkDeck includes an interactive 4-slide onboarding guide introducing users to:
 
 ### Build Commands
 ```bash
-# Run complete unit test suite (22 test suites)
+# Run unit tests
 ./gradlew testDebugUnitTest
 
 # Assemble debug APK
@@ -156,7 +161,7 @@ LinkDeck includes an interactive 4-slide onboarding guide introducing users to:
   <img src="docs/screenshots/LinkDeck_Link_Details.png" width="31%" alt="Link Details" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/LinkDeck_Custom_Rules.jpeg" width="31%" alt="Custom Parameter Rules" />
+  <img src="docs/screenshots/LinkDeck_Custom_Rules.png" width="31%" alt="Custom Parameter Rules" />
   <img src="docs/screenshots/LinkDeck_Routing_Rule.png" width="31%" alt="Routing Rules" />
   <img src="docs/screenshots/LinkDeck_Settings.png" width="31%" alt="Settings" />
 </p>
@@ -175,7 +180,7 @@ We welcome contributions! Please review our community and security guidelines:
 
 ## License
 
-LinkDeck is open-source software licensed under the **[Apache License, Version 2.0](LICENSE)**.
+LinkDeck is open-source software licensed under the **[Apache License, Version 2.0](LICENSE)**. Bundled font licenses are listed in [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ---
 

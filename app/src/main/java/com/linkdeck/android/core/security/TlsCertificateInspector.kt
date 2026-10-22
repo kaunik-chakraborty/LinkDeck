@@ -1,110 +1,50 @@
 package com.linkdeck.android.core.security
 
 import com.linkdeck.android.core.model.SanitizedLink
-import java.net.InetSocketAddress
+import com.linkdeck.android.core.network.NetworkSafetyChecker
+import java.io.IOException
+import java.net.InetAddress
+import java.net.URI
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 import java.security.interfaces.ECPublicKey
 import java.security.interfaces.RSAPublicKey
-import java.util.Date
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLContext
-import javax.net.ssl.SSLException
-import javax.net.ssl.SSLSocket
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
 
-/**
- * High-performance on-demand TLS/SSL certificate inspector.
- * Connects directly via cryptographic socket handshake without transmitting HTTP request data,
- * extracting transport cipher suites, certificate authorities, public key specifications, and fingerprints.
- */
+/** Inspects TLS certificates without sending an HTTP request. */
 object TlsCertificateInspector {
 
-    private const val CONNECT_TIMEOUT_MS = 3500
-    private const val READ_TIMEOUT_MS = 3500
-    private const val DEFAULT_HTTPS_PORT = 443
+    fun inspect(link: SanitizedLink): TlsInspectionResult = inspect(
+        link,
+        resolveDns = { InetAddress.getAllByName(it).toList() },
+        probe = { target, address -> TlsSocketProbe().inspect(target, address) }
+    )
 
-    /**
-     * Inspects the server TLS certificate for the given link.
-     */
-    fun inspect(link: SanitizedLink): TlsInspectionResult {
-        if (link.scheme.equals("http", ignoreCase = true)) {
+    internal fun inspect(
+        link: SanitizedLink,
+        resolveDns: (String) -> List<InetAddress>,
+        probe: (TlsInspectionTarget, InetAddress) -> TlsInspectionResult
+    ): TlsInspectionResult {
+        if (runCatching { URI(link.rawUrl).scheme.equals("http", ignoreCase = true) }.getOrDefault(false)) {
             return TlsInspectionResult.InsecureHttp
         }
-
-        val host = link.host.substringBefore(':')
-        if (host.isBlank()) {
-            return TlsInspectionResult.Error("Invalid host destination")
-        }
-
-        val targetPort = try {
-            val uri = java.net.URI(link.rawUrl)
-            if (uri.port > 0) uri.port else DEFAULT_HTTPS_PORT
-        } catch (_: Exception) {
-            DEFAULT_HTTPS_PORT
-        }
-
-        // 1. First Attempt: Standard platform-validated TLS handshake
-        try {
-            val socketFactory = HttpsURLConnection.getDefaultSSLSocketFactory()
-            (socketFactory.createSocket() as SSLSocket).use { socket ->
-                socket.soTimeout = READ_TIMEOUT_MS
-                socket.connect(InetSocketAddress(host, targetPort), CONNECT_TIMEOUT_MS)
-                socket.startHandshake()
-
-                val session = socket.session
-                val peerCerts = session.peerCertificates
-                val leafCert = peerCerts.firstOrNull() as? X509Certificate
-                    ?: return TlsInspectionResult.Error("No server certificate presented")
-
-                val certInfo = parseX509Certificate(leafCert, session.protocol, session.cipherSuite)
-                return TlsInspectionResult.Success(certInfo)
-            }
-        } catch (sslEx: SSLException) {
-            // Handshake failed (e.g. untrusted CA, expired cert, or hostname mismatch).
-            // Attempt diagnostic non-validating probe to extract certificate details so user can inspect WHY it failed.
-            val diagnosticCert = probeDiagnosticCertificate(host, targetPort)
-            val errorMessage = sslEx.localizedMessage ?: "TLS verification failed"
-            return TlsInspectionResult.HandshakeFailed(
-                errorMessage = errorMessage,
-                partialCertInfo = diagnosticCert
-            )
-        } catch (e: Exception) {
-            return TlsInspectionResult.Error(e.localizedMessage ?: "Failed to connect to host")
-        }
-    }
-
-    /**
-     * Diagnostic probe to extract certificate metadata even if the certificate is untrusted or expired.
-     */
-    private fun probeDiagnosticCertificate(host: String, port: Int = DEFAULT_HTTPS_PORT): TlsCertificateInfo? {
         return try {
-            val unverifiedCerts = arrayOf<X509Certificate>()
-            val permissiveTrustManager = object : X509TrustManager {
-                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {}
-                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                    // Collect certificates without throwing validation errors
+            val target = TlsInspectionTarget.from(link.rawUrl)
+            val addresses = resolveDns(target.host)
+            if (!NetworkSafetyChecker.areAddressesSafe(addresses)) {
+                return TlsInspectionResult.Error("Destination resolves to a private or reserved network address")
+            }
+            var lastError: IOException? = null
+            for (address in addresses) {
+                try {
+                    return probe(target, address)
+                } catch (error: IOException) {
+                    lastError = error
                 }
-                override fun getAcceptedIssuers(): Array<X509Certificate> = unverifiedCerts
             }
-
-            val sslContext = SSLContext.getInstance("TLS")
-            sslContext.init(null, arrayOf<TrustManager>(permissiveTrustManager), null)
-
-            (sslContext.socketFactory.createSocket() as SSLSocket).use { socket ->
-                socket.soTimeout = READ_TIMEOUT_MS
-                socket.connect(InetSocketAddress(host, port), CONNECT_TIMEOUT_MS)
-                socket.startHandshake()
-
-                val session = socket.session
-                val peerCerts = session.peerCertificates
-                val leaf = peerCerts.firstOrNull() as? X509Certificate ?: return null
-                parseX509Certificate(leaf, session.protocol, session.cipherSuite)
-            }
-        } catch (_: Exception) {
-            null
+            TlsInspectionResult.Error(lastError?.localizedMessage ?: "Failed to connect to host")
+        } catch (error: Exception) {
+            TlsInspectionResult.Error(error.localizedMessage ?: "Failed to inspect certificate")
         }
     }
 

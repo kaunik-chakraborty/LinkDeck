@@ -64,7 +64,7 @@ class AppSettingsStoreTest {
     }
 
     @Test
-    fun defaultSettings_allEnabledByDefault() {
+    fun defaultSettings_enableCnameInspection() {
         val fakePrefs = FakeSharedPreferences()
         val store = AppSettingsStore(fakePrefs)
 
@@ -103,6 +103,15 @@ class AppSettingsStoreTest {
         assertFalse(store.isShareCleaningEnabled)
         assertFalse(store.isCnameDetectionEnabled)
         assertTrue(store.isOnboardingCompleted)
+    }
+
+    @Test
+    fun savedCnameChoice_survivesStoreRecreation() {
+        val prefs = FakeSharedPreferences()
+        AppSettingsStore(prefs).isCnameDetectionEnabled = false
+        assertFalse(AppSettingsStore(prefs).isCnameDetectionEnabled)
+        AppSettingsStore(prefs).isCnameDetectionEnabled = true
+        assertTrue(AppSettingsStore(prefs).isCnameDetectionEnabled)
     }
 
     @Test

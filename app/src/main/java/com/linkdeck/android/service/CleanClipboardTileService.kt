@@ -1,5 +1,6 @@
 package com.linkdeck.android.service
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -50,9 +51,15 @@ class CleanClipboardTileService : TileService() {
             )
             startActivityAndCollapse(pendingIntent)
         } else {
-            @Suppress("DEPRECATION")
-            startActivityAndCollapse(intent)
+            launchLegacyActivity(intent)
         }
+    }
+
+    // The PendingIntent overload is unavailable on Android 10–13.
+    @Suppress("DEPRECATION")
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    private fun launchLegacyActivity(intent: Intent) {
+        startActivityAndCollapse(intent)
     }
 
     private fun resetTileState() {

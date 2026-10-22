@@ -11,8 +11,8 @@ android {
         applicationId "com.linkdeck.android"
         minSdk 29
         targetSdk 36
-        versionCode 7
-        versionName "1.4.2"
+        versionCode 8
+        versionName "1.4.3"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -32,17 +32,25 @@ android {
     }
     testOptions {
         unitTests.returnDefaultValues = true
+        animationsDisabled = true
     }
+    sourceSets.test.resources.srcDir('src/main/url-rules')
     packaging {
         jniLibs {
             useLegacyPackaging = false
         }
     }
     lint {
-        checkReleaseBuilds false
-        abortOnError false
+        checkReleaseBuilds true
+        abortOnError true
     }
 }
+
+kotlin {
+    jvmToolchain(17)
+}
+
+apply from: rootProject.file('gradle/url-rules.gradle')
 
 dependencies {
     implementation libs.androidx.core.ktx
@@ -56,10 +64,12 @@ dependencies {
     implementation libs.androidx.camera.camera2
     implementation libs.androidx.camera.lifecycle
     implementation libs.androidx.camera.view
+    implementation libs.okhttp
 
     testImplementation libs.junit
     testImplementation libs.kotlinx.coroutines.test
     testImplementation libs.json
+    testImplementation libs.okhttp.tls
 
     androidTestImplementation libs.androidx.junit
     androidTestImplementation libs.androidx.espresso.core

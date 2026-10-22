@@ -29,15 +29,16 @@ class TrackingParameterCleanerTest {
         )
 
         for (param in params) {
+            val host = if (param.startsWith("igshid=")) "instagram.com" else "example.com"
             val link = SanitizedLink(
-                rawUrl = "https://example.com/product?$param&id=99",
+                rawUrl = "https://$host/product?$param&id=99",
                 scheme = "https",
-                host = "example.com",
+                host = host,
                 path = "/product"
             )
             val result = TrackingParameterCleaner.clean(link)
             assertTrue("Expected param $param to be removed", result.hasRemovedParams)
-            assertEquals("https://example.com/product?id=99", result.cleanedLink.rawUrl)
+            assertEquals("https://$host/product?id=99", result.cleanedLink.rawUrl)
         }
     }
 
@@ -155,7 +156,7 @@ class TrackingParameterCleanerTest {
     }
 
     @Test
-    fun clean_complexEcommercePpcUrl_completelyStripped() {
+    fun clean_complexEcommercePpcUrl_preservesAmbiguousAndEmptyProductFields() {
         val raw = "https://store.example.com/c/nutrition/best-sellers/?affil=sampleppc&kwds=123456&thg_ppc_campaign=11111111111&adtype=&product_id=&cq_src=google_ads&cq_cmp=11111111111&cq_con=222222222222&cq_term=sample%20coupon%20code&cq_med=&cq_plac=&cq_net=g&cq_plt=gp&gclsrc=aw.ds&gad_source=1&gad_campaignid=11111111111&gbraid=OAAAAADsamplemocktoken"
         val link = SanitizedLink(
             rawUrl = raw,
@@ -166,7 +167,10 @@ class TrackingParameterCleanerTest {
         val result = TrackingParameterCleaner.clean(link)
 
         assertTrue(result.hasRemovedParams)
-        assertEquals("https://store.example.com/c/nutrition/best-sellers/", result.cleanedLink.rawUrl)
+        assertEquals(
+            "https://store.example.com/c/nutrition/best-sellers/?affil=sampleppc&kwds=123456&adtype=&product_id=",
+            result.cleanedLink.rawUrl
+        )
         assertTrue(result.removedParams.contains("gbraid"))
         assertTrue(result.removedParams.contains("gad_source"))
         assertTrue(result.removedParams.contains("thg_ppc_campaign"))

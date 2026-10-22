@@ -9,6 +9,33 @@ import org.junit.Test
 class UrlRedactorTest {
 
     @Test
+    fun redact_encodedKeysAndSemicolonFieldsHideSensitiveValues() {
+        assertEquals(
+            "https://example.com/?%74oken=[redacted];email=[redacted]&id=42",
+            UrlRedactor.redactUrlString("https://example.com/?%74oken=secret;email=person%40example.com&id=42")
+        )
+    }
+
+    @Test
+    fun redact_signedUrlCredentialsAreHidden() {
+        val result = UrlRedactor.redactUrlString("https://example.com/download?X-Amz-Signature=secret&X-Amz-Credential=credential")
+        assertEquals("https://example.com/download?X-Amz-Signature=[redacted]&X-Amz-Credential=[redacted]", result)
+    }
+
+    @Test
+    fun redact_fragmentRouteQueryIsRedacted() {
+        assertEquals("https://example.com/#/callback?access_token=[redacted]&page=2",
+            UrlRedactor.redactUrlString("https://example.com/#/callback?access_token=secret&page=2"))
+    }
+
+    @Test
+    fun redact_invalidUrlsNeverFallBackToRawSecrets() {
+        for (raw in listOf("https://example.com/?token=secret value", "invalid token=secret", "token=secret")) {
+            assertEquals("[invalid URL]", UrlRedactor.redactUrlString(raw))
+        }
+    }
+
+    @Test
     fun redact_sensitiveQueryParameters_redacted() {
         val sensitiveKeys = listOf(
             "token",

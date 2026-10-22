@@ -1,0 +1,129 @@
+import groovy.json.JsonSlurper
+import java.security.MessageDigest
+import java.time.LocalDate
+import java.util.regex.Pattern
+
+def rulesFile = layout.projectDirectory.file('src/main/url-rules/tracking-rules.json')
+def generatedDirectory = layout.buildDirectory.dir('generated/source/urlRules/main')
+
+def generateTrackingRules = tasks.register('generateTrackingRules') {
+    group = 'build'
+    description = 'Validates the offline URL rules and generates their Kotlin representation.'
+    inputs.file(rulesFile)
+    outputs.dir(generatedDirectory)
+
+    doLast {
+        def fail = { String message -> throw new GradleException("Invalid URL rules: $message") }
+        def fields = { value, Set allowed, Set required, String label ->
+            if (!(value instanceof Map)) fail("$label must be an object")
+            if (!allowed.containsAll(value.keySet())) fail("$label has unknown fields: ${value.keySet() - allowed}")
+            if (!value.keySet().containsAll(required)) fail("$label is missing fields: ${required - value.keySet()}")
+        }
+        def strings = { value, String label ->
+            if (!(value instanceof List) || !value.every { it instanceof String && !it.isEmpty() }) {
+                fail("$label must be a list of nonempty strings")
+            }
+            if (value.size() != value.toSet().size()) fail("$label contains duplicates")
+            value
+        }
+        def hostname = { String value ->
+            value == value.toLowerCase(Locale.ROOT) && value.contains('.') &&
+                value ==~ /[a-z0-9]+(?:[a-z0-9.-]*[a-z0-9])?/ &&
+                !value.contains('..') && new URI("https://$value").host == value
+        }
+        def data = new JsonSlurper().parse(rulesFile.asFile)
+        def rootFields = ['formatVersion', 'version', 'reviewedOn', 'protection', 'rules'] as Set
+        fields(data, rootFields, rootFields, 'root')
+        if (data.formatVersion != 1) fail('unsupported formatVersion')
+        if (!(data.version instanceof String) || !(data.version ==~ /[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+/)) {
+            fail('version must use YYYY-MM-DD.revision')
+        }
+        if (!(data.reviewedOn instanceof String)) fail('reviewedOn must be an ISO date')
+        LocalDate.parse(data.reviewedOn)
+        def protectionFields = ['queryKeys', 'queryKeyPrefixes', 'urlMarkers', 'domains'] as Set
+        fields(data.protection, protectionFields, protectionFields, 'protection')
+        data.protection.each { name, values ->
+            strings(values, "protection.$name")
+            if (values.isEmpty()) fail("protection.$name must not be empty")
+            if (!values.every { it == it.toLowerCase(Locale.ROOT) }) fail("protection.$name must be lowercase")
+        }
+        if (!data.protection.domains.every(hostname)) fail('protection.domains contains an invalid hostname')
+
+        def scopeFields = ['hosts', 'domains', 'paths', 'pathPrefixes', 'pathPatterns', 'excludedHosts', 'excludedPaths']
+        def ruleFields = (['id', 'parameters', 'prefixes'] + scopeFields) as Set
+        def forbiddenGlobalKeys = ['id', 'v', 'q', 'page', 'tag', 'ref', 'source', 'feature', 'si', 's', 't',
+            'token', 'signature', 'sig', 'psc', 'smid', 'th', 'var', 'sku_id'] as Set
+        def broadPrefixes = ['ad_', 'fb_', 'ig_', 'tw_', 'sc_', 'pk_', 'mc_', 'ga_', 'tracking_'] as Set
+        if (!(data.rules instanceof List) || data.rules.isEmpty()) fail('rules must be a nonempty list')
+        def ids = [] as Set
+        data.rules.each { rule ->
+            fields(rule, ruleFields, ['id', 'parameters'] as Set, 'rule')
+            if (!(rule.id instanceof String) || !(rule.id ==~ /[a-z][a-z0-9-]*/) || !ids.add(rule.id)) {
+                fail("invalid or duplicate rule id: ${rule.id}")
+            }
+            rule.each { name, values -> if (name != 'id') strings(values, "${rule.id}.$name") }
+            if (rule.parameters.isEmpty() && !rule.prefixes) fail("${rule.id} has no parameter matchers")
+            if (!rule.parameters.every { it ==~ /[a-z0-9_.$-]+/ }) fail("${rule.id} has an invalid or non-lowercase parameter")
+            if (rule.prefixes && !rule.prefixes.every { it ==~ /[a-z0-9]+_/ && !(it in broadPrefixes) }) {
+                fail("${rule.id} has an overly broad or invalid prefix")
+            }
+            ['hosts', 'domains', 'excludedHosts'].each { name ->
+                if (rule[name] && !rule[name].every(hostname)) fail("${rule.id}.$name contains an invalid hostname")
+            }
+            ['paths', 'pathPrefixes', 'excludedPaths'].each { name ->
+                if (rule[name] && !rule[name].every { it.startsWith('/') && !it.contains('?') && !it.contains('#') }) {
+                    fail("${rule.id}.$name must contain paths without queries or fragments")
+                }
+            }
+            rule.pathPatterns?.each { pattern ->
+                if (!pattern.startsWith('^') || !pattern.endsWith('$') || pattern.length() > 512) {
+                    fail("${rule.id} path patterns must be anchored and at most 512 characters")
+                }
+                Pattern.compile(pattern)
+            }
+            if (!rule.hosts && !rule.domains) {
+                if (rule.parameters.any { it in forbiddenGlobalKeys }) fail("${rule.id} has an ambiguous global parameter")
+                if (rule.paths || rule.pathPrefixes || rule.pathPatterns || rule.excludedPaths) {
+                    fail("${rule.id} needs a host scope for path matching")
+                }
+            }
+        }
+
+        def quote = { String value ->
+            '"' + value.replace('\\', '\\\\').replace('"', '\\"').replace('$', '\\$')
+                .replace('\n', '\\n').replace('\r', '\\r').replace('\t', '\\t') + '"'
+        }
+        def collection = { values, String kind ->
+            "$kind(${(values ?: []).sort().collect(quote).join(', ')})"
+        }
+        def sourceHash = MessageDigest.getInstance('SHA-256').digest(rulesFile.asFile.bytes).encodeHex().toString()
+        def content = new StringBuilder('''package com.linkdeck.android.core.cleaner
+
+// Generated by generateTrackingRules. Edit src/main/url-rules/tracking-rules.json.
+internal object GeneratedTrackingRules {
+''')
+        content.append("    const val VERSION = ${quote(data.version)}\n")
+        content.append("    const val SOURCE_SHA256 = ${quote(sourceHash)}\n")
+        data.protection.each { name, values ->
+            content.append("    val $name = ${collection(values, 'setOf')}\n")
+        }
+        content.append('    val rules = listOf(\n')
+        data.rules.sort { it.id }.each { rule ->
+            content.append("        TrackingRule(id = ${quote(rule.id)},\n")
+            content.append("            parameters = ${collection(rule.parameters, 'setOf')}")
+            (['prefixes'] + scopeFields).each { name ->
+                if (rule[name]) content.append(",\n            $name = ${collection(rule[name], name in ['prefixes', 'pathPrefixes', 'pathPatterns'] ? 'listOf' : 'setOf')}")
+            }
+            content.append('),\n')
+        }
+        content.append('    )\n}\n')
+        def output = generatedDirectory.get().file('com/linkdeck/android/core/cleaner/GeneratedTrackingRules.kt').asFile
+        output.parentFile.mkdirs()
+        output.setText(content.toString(), 'UTF-8')
+    }
+}
+
+android.sourceSets.main.java.srcDir(generatedDirectory)
+tasks.named('preBuild').configure { dependsOn(generateTrackingRules) }
+tasks.matching { it.name.startsWith('compile') && it.name.endsWith('Kotlin') }
+    .configureEach { dependsOn(generateTrackingRules) }

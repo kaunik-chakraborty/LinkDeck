@@ -44,6 +44,55 @@ class RedirectResolverTest {
     }
 
     @Test
+    fun resolve_trailingSlashRedirectIsNotTreatedAsACycle() = runTest {
+        val fake = FakeHttpTransport().apply {
+            registerRoute("https://example.com/item", 301, "/item/")
+            registerRoute("https://example.com/item/", 200)
+        }
+        val result = RedirectResolver(fake).resolve(createSanitizedLink("https://example.com/item", "example.com"))
+        assertTrue(result is RedirectResult.Success)
+        assertEquals("https://example.com/item/", (result as RedirectResult.Success).finalUrl)
+    }
+
+    @Test
+    fun resolve_unsupportedInitialSchemeIsRejectedBeforeDns() = runTest {
+        val fake = object : HttpTransport {
+            override fun resolveDns(host: String): List<InetAddress> = throw AssertionError("Unexpected DNS")
+            override fun requestHop(url: String, method: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse =
+                throw AssertionError("Unexpected request")
+        }
+        val result = RedirectResolver(fake).resolve(createSanitizedLink("ftp://example.com/item", "example.com"))
+        assertTrue(result is RedirectResult.Error)
+        assertEquals(RedirectErrorType.UNSUPPORTED_SCHEME, (result as RedirectResult.Error).errorType)
+    }
+
+    @Test
+    fun resolve_sensitiveActionsAreNotRequested() = runTest {
+        val fake = object : HttpTransport {
+            override fun resolveDns(host: String): List<InetAddress> = throw AssertionError("Unexpected DNS")
+            override fun requestHop(url: String, method: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpResponse =
+                throw AssertionError("Unexpected request")
+        }
+        for (url in listOf(
+            "https://example.com/login?code=single-use&state=state",
+            "https://example.com/download?X-Amz-Signature=signature",
+            "https://example.com/%75nsubscribe?recipient=person",
+            "https://example.com/reset?%74oken=single-use"
+        )) assertEquals(RedirectResult.NoRedirect(url), RedirectResolver(fake).resolve(createSanitizedLink(url, "example.com")))
+    }
+
+    @Test
+    fun resolve_redirectToLoginStopsBeforeConsumingTheCode() = runTest {
+        val fake = FakeHttpTransport().apply {
+            registerRoute("https://example.com/start", 302, "/login?code=single-use")
+        }
+        val result = RedirectResolver(fake).resolve(createSanitizedLink("https://example.com/start", "example.com"))
+        assertTrue(result is RedirectResult.Success)
+        assertEquals("https://example.com/login?code=single-use", (result as RedirectResult.Success).finalUrl)
+        assertEquals(1, result.hops.size)
+    }
+
+    @Test
     fun resolve_singleHop301_returnsSuccessWithDestination() = runTest {
         val fake = FakeHttpTransport().apply {
             registerRoute("https://bit.ly/test", 301, "https://youtube.com/watch?v=123")

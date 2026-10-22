@@ -42,10 +42,6 @@ class WidgetActionActivity : Activity() {
         when (action) {
             ACTION_PASTE_AND_OPEN, ACTION_PASTE_AND_SAVE -> {
                 pendingAction = action
-                // Safety fallback for OEM launchers that delay window focus delivery
-                window.decorView.postDelayed({
-                    executePendingActionIfNeeded()
-                }, 350)
             }
             ACTION_OPEN_SETTINGS -> {
                 startActivity(Intent(this, WidgetSettingsActivity::class.java))
@@ -70,7 +66,7 @@ class WidgetActionActivity : Activity() {
     }
 
     private fun executePendingActionIfNeeded() {
-        if (hasExecuted || isFinishing) return
+        if (hasExecuted || isFinishing || !hasWindowFocus()) return
         hasExecuted = true
 
         when (pendingAction) {
@@ -136,11 +132,12 @@ class WidgetActionActivity : Activity() {
     }
 
     private fun getClipboardText(): String? {
-        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clipData = clipboard?.primaryClip
-        return if (clipData != null && clipData.itemCount > 0) {
-            clipData.getItemAt(0).coerceToText(this)?.toString()?.trim()
-        } else {
+        return try {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clipData = clipboard?.primaryClip
+            if (clipData != null && clipData.itemCount > 0) clipData.getItemAt(0).coerceToText(this)?.toString()?.trim()
+            else null
+        } catch (_: SecurityException) {
             null
         }
     }

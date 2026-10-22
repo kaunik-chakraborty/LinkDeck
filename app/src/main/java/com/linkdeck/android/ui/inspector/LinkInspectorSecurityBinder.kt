@@ -1,7 +1,5 @@
 package com.linkdeck.android.ui.inspector
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.view.View
@@ -12,6 +10,7 @@ import android.widget.Toast
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.MaterialColors
 import com.linkdeck.android.R
+import com.linkdeck.android.core.clipboard.ClipboardWriter
 import com.linkdeck.android.core.inspector.LinkInspectionData
 import com.linkdeck.android.core.inspector.UrlRedactor
 import com.linkdeck.android.core.network.RedirectErrorType
@@ -84,7 +83,7 @@ object LinkInspectorSecurityBinder {
                     text = desc
                     textSize = 12f
                     setPadding(14, 2, 0, 0)
-                    setTextColor(context.getColor(R.color.on_surface_variant_light))
+                    setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY))
                 })
             }
             itemsLayout.addView(itemView)
@@ -136,23 +135,39 @@ object LinkInspectorSecurityBinder {
         val btnInspect = root.findViewById<MaterialButton>(R.id.btnInspectCertificate)
         val textError = root.findViewById<TextView>(R.id.textTlsError)
         val detailsContainer = root.findViewById<LinearLayout>(R.id.layoutCertificateDetails)
+        val status = root.findViewById<TextView>(R.id.textSecurityTransportStatus)
+        val description = root.findViewById<TextView>(R.id.textSecurityTransportDesc)
 
         when (result) {
             is TlsInspectionResult.Success -> {
+                status.setText(R.string.inspector_tls_verified)
+                status.setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.GRAY))
+                description.setText(R.string.inspector_tls_verified_desc)
                 btnInspect.visibility = View.GONE
                 textError.visibility = View.GONE
                 detailsContainer.visibility = View.VISIBLE
                 populateCertificateViews(context, root, result.certInfo)
             }
             is TlsInspectionResult.HandshakeFailed -> {
+                status.setText(R.string.inspector_tls_failed)
+                description.setText(R.string.inspector_tls_failed_desc)
+                status.setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorError, Color.RED))
+                btnInspect.visibility = View.VISIBLE
+                btnInspect.setText(R.string.inspector_btn_retry_tls)
                 textError.visibility = View.VISIBLE
                 textError.text = "${context.getString(R.string.inspector_tls_handshake_failed)}: ${result.errorMessage}"
                 if (result.partialCertInfo != null) {
                     detailsContainer.visibility = View.VISIBLE
                     populateCertificateViews(context, root, result.partialCertInfo)
+                } else {
+                    detailsContainer.visibility = View.GONE
                 }
             }
             is TlsInspectionResult.Error -> {
+                status.setText(R.string.inspector_tls_incomplete)
+                status.setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.GRAY))
+                description.setText(R.string.inspector_tls_failed_desc)
+                detailsContainer.visibility = View.GONE
                 textError.visibility = View.VISIBLE
                 textError.text = result.message
                 btnInspect.visibility = View.VISIBLE
@@ -162,7 +177,10 @@ object LinkInspectorSecurityBinder {
         }
     }
 
-    fun renderCnameResult(context: Context, root: View, result: CnameCloakingDetector.CnameResult) {
+    fun renderCnameResult(context: Context, root: View, result: CnameCloakingDetector.CnameResult?) {
+        val section = root.findViewById<View>(R.id.layoutCnameSection)
+        section.visibility = if (result == null) View.GONE else View.VISIBLE
+        if (result == null) return
         val textStatus = root.findViewById<TextView>(R.id.textCnameStatus) ?: return
         val textDesc = root.findViewById<TextView>(R.id.textCnameDesc) ?: return
 
@@ -174,23 +192,26 @@ object LinkInspectorSecurityBinder {
             }
             is CnameCloakingDetector.CnameResult.Clean -> {
                 textStatus.text = context.getString(R.string.inspector_cname_clean)
-                textStatus.setTextColor(context.getColor(R.color.on_surface_light))
+                textStatus.setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.GRAY))
                 textDesc.text = context.getString(R.string.inspector_cname_canonical_clean, result.cnameHost)
             }
             is CnameCloakingDetector.CnameResult.DirectResolution -> {
                 textStatus.text = context.getString(R.string.inspector_cname_clean)
-                textStatus.setTextColor(context.getColor(R.color.on_surface_light))
+                textStatus.setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.GRAY))
                 textDesc.text = context.getString(R.string.inspector_cname_clean_desc)
             }
             is CnameCloakingDetector.CnameResult.Error -> {
-                textStatus.text = context.getString(R.string.inspector_cname_clean)
+                textStatus.text = context.getString(R.string.inspector_cname_failed_title)
+                textStatus.setTextColor(MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurface, Color.GRAY))
                 textDesc.text = context.getString(R.string.inspector_cname_unavailable, result.message)
             }
         }
     }
 
     private fun populateCertificateViews(context: Context, root: View, cert: TlsCertificateInfo) {
-        root.findViewById<TextView>(R.id.textTlsProtocolCipher).text = "${cert.protocol} • ${cert.cipherSuite}"
+        root.findViewById<TextView>(R.id.textTlsProtocolCipher).text =
+            listOf(cert.protocol, cert.cipherSuite).filter { it.isNotBlank() }.joinToString(" • ")
+                .ifBlank { context.getString(R.string.inspector_tls_protocol_unavailable) }
         root.findViewById<TextView>(R.id.textTlsIssuer).text = cert.issuerOrg?.let { "$it (${cert.issuerCn})" } ?: cert.issuerCn
         root.findViewById<TextView>(R.id.textTlsSubject).text = cert.subjectOrg?.let { "$it (${cert.subjectCn})" } ?: cert.subjectCn
 
@@ -207,8 +228,7 @@ object LinkInspectorSecurityBinder {
         root.findViewById<TextView>(R.id.textTlsFingerprint).text = cert.sha256Fingerprint
 
         root.findViewById<ImageButton>(R.id.btnCopyFingerprint).setOnClickListener {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            clipboard?.setPrimaryClip(ClipData.newPlainText("SHA-256 Fingerprint", cert.sha256Fingerprint))
+            ClipboardWriter.copy(context, "SHA-256 Fingerprint", cert.sha256Fingerprint)
             Toast.makeText(context, R.string.inspector_toast_fingerprint_copied, Toast.LENGTH_SHORT).show()
         }
     }

@@ -27,9 +27,9 @@ object GuideRepository {
         GuideItem(
             id = "tracking_cleaner",
             index = 2,
-            title = "Deep Tracking Parameter Cleaner",
-            description = "Strips 60+ invasive advertising and analytics tracking keys (Google Ads, Facebook, Instagram igsi/igshid, TikTok, CommerceIQ, UTM, Click IDs) in 0 milliseconds before links open.",
-            example = "Dirty: https://youtu.be/xyz?si=987654&feature=share\nClean: https://youtu.be/xyz\n(Google and Meta can no longer trace which user forwarded the link!)"
+            title = "Tracking Parameter Cleaner",
+            description = "Removes recognized advertising and analytics fields, including campaign tags, click IDs, Amazon product ad parameters, and social sharing tokens. Site-specific rules keep search filters, product options, and playback settings. Signed links, login flows, and email unsubscribe links are left intact by default.",
+            example = "https://example.com/article?id=42&utm_source=share\n→ https://example.com/article?id=42\nUse Copy URL in the chooser, or Edit URL to change the address in Link details."
         ),
         GuideItem(
             id = "de_amping_engine",
@@ -43,7 +43,7 @@ object GuideRepository {
             index = 4,
             title = "Short Link Redirect Unfurler",
             description = "Probes shortened links (bit.ly, t.co, tinyurl, amzn.to) safely on-device so you see the real, unshortened destination before your browser loads it.",
-            example = "bit.ly/3xY9k\n→ Unfurled to: amazon.com/dp/B08N5WRWNW\n(No surprise phishing redirects or unexpected hops!)"
+            example = "https://go.example/offer\n→ https://shop.example/item/42\nLink details shows the destination and each redirect hop."
         ),
         GuideItem(
             id = "phishing_alerts",
@@ -56,14 +56,14 @@ object GuideRepository {
             id = "ssl_inspector",
             index = 6,
             title = "SSL / TLS Certificate Inspector",
-            description = "Inspects connection encryption, Issuer Authority (Let's Encrypt, DigiCert, Cloudflare), expiration dates, and provides 1-tap SHA-256 fingerprint copying.",
+            description = "Checks the server certificate and hostname when you tap Inspect Certificate. Shows the issuer, validity dates, negotiated encryption, and SHA-256 fingerprint. An HTTPS address alone does not confirm certificate trust.",
             example = "Warns you if a destination uses unencrypted plain HTTP where credentials can be intercepted over public Wi-Fi."
         ),
         GuideItem(
             id = "cname_cloaking",
             index = 7,
             title = "DNS CNAME Cloaking Detector",
-            description = "Unmasks third-party advertising trackers disguised as first-party subdomains (e.g. metrics.store.com) by resolving DNS over HTTPS against 60+ adtech signatures."
+            description = "Checks whether a hostname points to a known tracking service through a DNS alias. On by default. When enabled, certificate inspection sends the hostname to Quad9 over HTTPS; the URL path and query are not included."
         ),
         GuideItem(
             id = "share_clean",
@@ -87,14 +87,14 @@ object GuideRepository {
             id = "appearance",
             index = 11,
             title = "Custom Typography & OLED Dark Theme",
-            description = "Personalize your experience with 5 curated typography options (Satoshi, Outfit, Inter, JetBrains Mono, Space Grotesk), Material You dynamic colors, and OLED Pure Dark mode."
+            description = "Personalize your experience with 6 typography options (Inter, Outfit, Manrope, DM Sans, Space Grotesk, Plus Jakarta Sans), Material You dynamic colors, and OLED Pure Dark mode."
         ),
         GuideItem(
             id = "custom_parameter_rules",
             index = 12,
-            title = "Custom Parameter Rules (Power-User Engine)",
-            description = "Empowers you to define custom query parameters to block (strip) or allow (preserve). Supports wildcard prefix matching (e.g. mkt_*), domain scoping (e.g. twitter.com), and site unbreaking overrides.",
-            example = "Block: 'ref_src' on twitter.com\nBlock: 'igsi' on instagram.com\nAllow: 'si' on internal.company.com\n(Total granular privacy control over your links!)"
+            title = "Custom Parameter Rules",
+            description = "Add rules for site-specific parameters the built-in cleaner does not recognize, or allow a parameter a site needs. Rules support exact names, prefix wildcards, and domain scoping. Allow rules take precedence. Explicit block rules also apply to signed links, so scope them to sites you have tested.",
+            example = "Block: 'local_tracker' on example.com\nAllow: 'utm_source' on a site that requires it"
         ),
         GuideItem(
             id = "qr_scanner_generator",
@@ -115,8 +115,8 @@ object GuideRepository {
         GuideItem(
             id = "tracking_engine",
             index = 2,
-            title = "Prefix-Driven Parameter Cleaning Engine",
-            description = "• Linear O(N) query tokenizer preserving parameter order, URI fragments, and percent-encoding.\n• Strips prefix sets (utm_, cq_, gad_, thg_, sc_, pk_, mat_, ig_, fb_, tw_) and exact click IDs (gbraid, wbraid, gclid, gclsrc, fbclid, igsi, igsh, igshid, mibextid, ttclid, li_fat_id, msclkid, yclid, zanpid, s_kwcid).\n• Prunes dangling empty marketing tokens without corrupting functional API query parameters."
+            title = "Query Parameter Cleaning",
+            description = "• Matches recognized campaign names and site/path-specific tracking fields locally.\n• Decodes parameter names once for matching, including custom rules. Surviving fields, duplicate values, empty fields, paths, and fragments retain their original encoding and order.\n• Skips automatic cleaning for recognized signatures, authentication fields, email actions, protected redirect wrappers, and ambiguous semicolon-delimited queries.\n• Generic names such as tag, si, source, and feature are only removed in supported site contexts."
         ),
         GuideItem(
             id = "deamp_engine_tech",
@@ -127,32 +127,32 @@ object GuideRepository {
         GuideItem(
             id = "tls_inspector",
             index = 4,
-            title = "Direct SSLSocket X.509 Cryptographic TLS Inspector",
-            description = "• Performs direct TLS socket handshake without HTTP payload overhead, preserving 0ms launch speed.\n• Extracts TLS protocol version (TLSv1.3/TLSv1.2), negotiated cipher suite, Issuer Authority (CN/O), Subject Alternative Names (SANs), RSA/EC key length, and SHA-256 fingerprint.\n• Fail-safe fallback captures peer certificate chains during SSLHandshakeException."
+            title = "TLS Certificate Inspection",
+            description = "• Connects to a validated public address and verifies the requested hostname with the platform trust manager. No HTTP request is sent.\n• Shows the negotiated TLS protocol and cipher, certificate issuer and subject, validity dates, public key size, and SHA-256 fingerprint.\n• Retains available certificate metadata from a failed handshake without accepting an untrusted connection."
         ),
         GuideItem(
             id = "cname_cloaking_doh",
             index = 5,
             title = "RFC 8484 DNS-over-HTTPS CNAME Engine",
-            description = "• Queries DNS-over-HTTPS (Quad9 non-logging Swiss Foundation endpoint) with a strict 2.5s socket timeout.\n• Validates canonical CNAME records against an asset database of 60+ adtech signatures (Criteo, Branch, Adobe Audience Manager, Demdex, AppsFlyer, Adjust, Kochava, Segment, Eloqua, LiveRamp, Trade Desk)."
+            description = "• On by default. When enabled, sends hostname-only DNS queries to Quad9 using RFC 8484 POST requests.\n• Uses 2.5-second connection/read timeouts and a 5-second request deadline. Validates the question and bounds compressed DNS names, response size, and CNAME chain length.\n• Compares returned aliases with the bundled tracker-domain list. An unavailable lookup does not count as a clean result."
         ),
         GuideItem(
             id = "ssrf_filter",
             index = 6,
             title = "SSRF & Private Network Subnet Filter",
-            description = "• Evaluates every resolved IP address before socket creation in RedirectResolver.\n• Blocks loopback (127.0.0.0/8), RFC 1918 private subnets (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), CGNAT (100.64.0.0/10), Link-local (169.254.0.0/16), IPv6 Unique Local (fc00::/7), and IPv4-mapped IPv6."
+            description = "• Checks every resolved address before redirect requests and certificate connections. Connections use those checked addresses to prevent a second DNS lookup from bypassing validation.\n• Rejects loopback, private, link-local, carrier-grade NAT, and other reserved addresses, including their IPv6 forms."
         ),
         GuideItem(
             id = "binder_caching",
             index = 7,
-            title = "Low-Latency Binder IPC Architecture",
-            description = "• Implements in-memory thread-safe 60-second caching for installed browser discovery in AppResolver, eliminating redundant IPC Binder calls to PackageManagerService.\n• Reduces link chooser launch latency from ~120ms to < 1ms."
+            title = "Installed App Discovery Cache",
+            description = "• AppResolver caches browser discovery in memory for 60 seconds.\n• Reuses cached results to reduce repeated PackageManager calls when opening the chooser."
         ),
         GuideItem(
             id = "widget_remoteviews",
             index = 8,
             title = "AppWidget RemoteViews & QS TileService",
-            description = "• Multi-Link and Status widgets dispatch immutable PendingIntent actions to WidgetActionActivity.\n• CleanClipboardTileService provides system Quick Settings integration with isLocked authentication gating via unlockAndRun, updating clipboard links in-place with zero UI flicker."
+            description = "• Multi-Link and Status widgets dispatch immutable PendingIntent actions to WidgetActionActivity.\n• The Quick Settings tile requests an unlock when needed and opens a foreground activity for clipboard access. Clipboard reads wait for window focus."
         ),
         GuideItem(
             id = "rule_evaluator",

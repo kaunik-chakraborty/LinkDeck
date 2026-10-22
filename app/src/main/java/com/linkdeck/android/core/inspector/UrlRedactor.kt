@@ -2,6 +2,7 @@ package com.linkdeck.android.core.inspector
 
 import com.linkdeck.android.core.model.SanitizedLink
 import java.net.URI
+import java.net.URLDecoder
 import java.util.Locale
 
 /**
@@ -35,7 +36,9 @@ object UrlRedactor {
         "sig",
         "signature",
         "client_secret",
-        "nonce"
+        "nonce", "sessionid", "session_id", "oauth_token", "oauth_signature",
+        "authorization", "credential", "email", "email_address", "phone", "mobile",
+        "x-amz-signature", "x-amz-credential", "x-goog-signature", "awsaccesskeyid"
     )
 
     private const val MAX_DISPLAY_LENGTH = 120
@@ -59,6 +62,7 @@ object UrlRedactor {
 
             val host = uri.host ?: ""
             val scheme = uri.scheme ?: "https"
+            if (host.isBlank() || !(scheme.equals("http", true) || scheme.equals("https", true))) return "[invalid URL]"
             val port = if (uri.port != -1 && uri.port != 80 && uri.port != 443) ":${uri.port}" else ""
             val path = uri.rawPath ?: ""
 
@@ -69,7 +73,9 @@ object UrlRedactor {
             }
 
             val safeFragment = if (!rawFragment.isNullOrBlank()) {
-                "#" + if (rawFragment.contains("=") || rawFragment.contains("&")) {
+                "#" + if (rawFragment.contains("?")) {
+                    rawFragment.substringBefore('?') + "?" + redactKeyValuePairs(rawFragment.substringAfter('?'))
+                } else if (rawFragment.contains("=") || rawFragment.contains("&")) {
                     redactKeyValuePairs(rawFragment)
                 } else {
                     rawFragment
@@ -80,20 +86,23 @@ object UrlRedactor {
 
             "$scheme://$host$port$path$safeQuery$safeFragment"
         } catch (e: Exception) {
-            // Fail-safe fallback: return domain or basic scheme if parsing fails
-            rawUrl.take(MAX_DISPLAY_LENGTH)
+            "[invalid URL]"
         }
     }
 
     private fun redactKeyValuePairs(rawPairsString: String): String {
-        val queryPairs = rawPairsString.split("&")
+        val queryPairs = Regex("[^&;]+|[&;]").findAll(rawPairsString).map { it.value }
         val redactedPairs = mutableListOf<String>()
 
         for (pair in queryPairs) {
+            if (pair == "&" || pair == ";") {
+                redactedPairs.add(pair)
+                continue
+            }
             if (pair.isEmpty()) continue
             val eqIdx = pair.indexOf('=')
             if (eqIdx == -1) {
-                val key = pair.trim().lowercase(Locale.ROOT)
+                val key = normalizedKey(pair)
                 if (SENSITIVE_QUERY_KEYS.contains(key)) {
                     redactedPairs.add("$pair=[redacted]")
                 } else {
@@ -101,7 +110,7 @@ object UrlRedactor {
                 }
             } else {
                 val key = pair.substring(0, eqIdx)
-                val normalizedKey = key.trim().lowercase(Locale.ROOT)
+                val normalizedKey = normalizedKey(key)
                 if (SENSITIVE_QUERY_KEYS.contains(normalizedKey)) {
                     redactedPairs.add("$key=[redacted]")
                 } else {
@@ -110,8 +119,11 @@ object UrlRedactor {
             }
         }
 
-        return redactedPairs.joinToString("&")
+        return redactedPairs.joinToString("")
     }
+
+    private fun normalizedKey(key: String): String =
+        URLDecoder.decode(key, "UTF-8").trim().lowercase(Locale.ROOT)
 
     /**
      * Truncates a string for compact single-line UI presentation with an ellipsis (…).

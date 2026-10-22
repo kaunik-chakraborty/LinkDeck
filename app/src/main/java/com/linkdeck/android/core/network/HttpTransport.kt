@@ -1,8 +1,14 @@
 package com.linkdeck.android.core.network
 
-import java.net.HttpURLConnection
+import okhttp3.ConnectionPool
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import java.net.InetAddress
-import java.net.URL
+import java.net.Proxy
+import java.net.URI
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /**
  * Encapsulates the response metadata from a single HTTP redirect probe.
@@ -29,13 +35,23 @@ interface HttpTransport {
 }
 
 /**
- * Default network transport leveraging standard Android/JDK [HttpURLConnection]
- * with automatic redirect following strictly disabled and zero body buffering.
+ * Performs one request using only the public addresses validated for that request.
  */
-class DefaultHttpTransport : HttpTransport {
+class DefaultHttpTransport(
+    private val dnsLookup: (String) -> List<InetAddress> = { InetAddress.getAllByName(it).toList() }
+) : HttpTransport {
+
+    private val client = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .retryOnConnectionFailure(false)
+        // Proxy-side DNS would bypass the address checks below.
+        .proxy(Proxy.NO_PROXY)
+        .connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS))
+        .build()
 
     override fun resolveDns(host: String): List<InetAddress> {
-        return InetAddress.getAllByName(host).toList()
+        return dnsLookup(host)
     }
 
     override fun requestHop(
@@ -44,39 +60,38 @@ class DefaultHttpTransport : HttpTransport {
         connectTimeoutMs: Int,
         readTimeoutMs: Int
     ): HttpResponse {
-        val targetUrl = URL(url)
-        val connection = targetUrl.openConnection() as HttpURLConnection
-
-        return try {
-            connection.instanceFollowRedirects = false
-            connection.useCaches = false
-            connection.connectTimeout = connectTimeoutMs
-            connection.readTimeout = readTimeoutMs
-            connection.requestMethod = method
-            connection.setRequestProperty("User-Agent", USER_AGENT)
-            connection.setRequestProperty("Accept", "*/*")
-            connection.setRequestProperty("Connection", "close")
-
-            val statusCode = connection.responseCode
-            val headerFields = connection.headerFields ?: emptyMap()
-            val location = connection.getHeaderField("Location")
-
-            // Close streams immediately without downloading response bodies
-            try {
-                connection.inputStream?.close()
-            } catch (ignored: Exception) {
-                try {
-                    connection.errorStream?.close()
-                } catch (ignored2: Exception) {}
-            }
-
+        val uri = URI(url)
+        val host = uri.host?.removeSurrounding("[", "]") ?: throw UnsafeDestinationException("Missing host")
+        if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https") ||
+            NetworkSafetyChecker.hasUserInfo(uri) || !NetworkSafetyChecker.isPortAllowed(uri)) {
+            throw UnsafeDestinationException("Unsupported network destination")
+        }
+        val addresses = dnsLookup(host)
+        if (!NetworkSafetyChecker.areAddressesSafe(addresses)) {
+            throw UnsafeDestinationException("Destination resolves to a private or reserved address")
+        }
+        val requestClient = client.newBuilder()
+            // Returning the checked addresses avoids a second, unchecked DNS lookup at connection time.
+            .dns(object : Dns {
+                override fun lookup(hostname: String): List<InetAddress> {
+                    if (!hostname.equals(host, ignoreCase = true)) throw UnsafeDestinationException("Unexpected request host")
+                    return addresses
+                }
+            })
+            .connectTimeout(connectTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .readTimeout(readTimeoutMs.toLong(), TimeUnit.MILLISECONDS)
+            .callTimeout(connectTimeoutMs.toLong() + readTimeoutMs, TimeUnit.MILLISECONDS)
+            .build()
+        val request = Request.Builder().url(url).method(method, null)
+            .header("User-Agent", USER_AGENT).header("Accept", "*/*")
+            .header("Connection", "close").build()
+        return requestClient.newCall(request).execute().use { response ->
             HttpResponse(
-                statusCode = statusCode,
-                headers = headerFields,
-                locationHeader = location
+                statusCode = response.code,
+                headers = response.headers.toMultimap(),
+                locationHeader = response.header("Location"),
+                resolvedAddress = addresses.firstOrNull()?.hostAddress
             )
-        } finally {
-            connection.disconnect()
         }
     }
 

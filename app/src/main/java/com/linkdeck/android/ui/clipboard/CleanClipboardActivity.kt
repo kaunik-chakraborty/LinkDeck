@@ -1,12 +1,11 @@
 package com.linkdeck.android.ui.clipboard
 
 import android.app.Activity
-import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.os.Bundle
 import android.widget.Toast
 import com.linkdeck.android.R
+import com.linkdeck.android.core.clipboard.ClipboardWriter
 import com.linkdeck.android.core.clipboard.ClipboardCleanResult
 import com.linkdeck.android.core.clipboard.ClipboardLinkCleaner
 import com.linkdeck.android.core.settings.AppSettingsStore
@@ -19,19 +18,6 @@ import com.linkdeck.android.core.settings.AppSettingsStore
 class CleanClipboardActivity : Activity() {
 
     private var hasExecuted = false
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        // Safety fallback for OEM launchers that delay window focus delivery
-        window.decorView.postDelayed({
-            if (!hasExecuted && !isFinishing) {
-                hasExecuted = true
-                executeCleanClipboard()
-                finish()
-            }
-        }, 350)
-    }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -71,7 +57,7 @@ class CleanClipboardActivity : Activity() {
                 customRules = customRules
             )
 
-            handleCleanResult(result, clipboard)
+            handleCleanResult(result)
         } catch (_: SecurityException) {
             showToast(getString(R.string.toast_clipboard_empty))
         } catch (_: Exception) {
@@ -79,7 +65,7 @@ class CleanClipboardActivity : Activity() {
         }
     }
 
-    private fun handleCleanResult(result: ClipboardCleanResult, clipboard: ClipboardManager) {
+    private fun handleCleanResult(result: ClipboardCleanResult) {
         when (result) {
             is ClipboardCleanResult.Empty -> {
                 showToast(getString(R.string.toast_clipboard_empty))
@@ -94,8 +80,7 @@ class CleanClipboardActivity : Activity() {
                 showToast(getString(R.string.toast_clipboard_already_clean))
             }
             is ClipboardCleanResult.Cleaned -> {
-                val newClip = ClipData.newPlainText("Clean Link", result.cleanedLink.rawUrl)
-                clipboard.setPrimaryClip(newClip)
+                ClipboardWriter.copy(this, "Clean Link", result.cleanedLink.rawUrl)
 
                 val message = when {
                     result.wasDeAmped && result.hasRemovedParams ->

@@ -19,8 +19,8 @@
         <item name="android:navigationBarColor">@color/transparent</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
-        <item name="fontFamily">@font/font_satoshi</item>
-        <item name="android:fontFamily">@font/font_satoshi</item>
+        <item name="fontFamily">@font/font_inter</item>
+        <item name="android:fontFamily">@font/font_inter</item>
         <item name="bottomSheetDialogTheme">@style/Widget.LinkDeck.BottomSheetDialog</item>
 
         <!-- Material 3 TypeScale Global Overrides -->
@@ -51,8 +51,8 @@
         <item name="android:backgroundDimAmount">0.5</item>
         <item name="android:statusBarColor">@color/transparent</item>
         <item name="android:navigationBarColor">@color/transparent</item>
-        <item name="fontFamily">@font/font_satoshi</item>
-        <item name="android:fontFamily">@font/font_satoshi</item>
+        <item name="fontFamily">@font/font_inter</item>
+        <item name="android:fontFamily">@font/font_inter</item>
         <item name="colorPrimary">@color/primary_dark</item>
         <item name="colorOnPrimary">@color/on_primary_dark</item>
         <item name="colorPrimaryContainer">@color/primary_container_dark</item>
@@ -99,9 +99,9 @@
         <item name="android:fontFamily">sans-serif</item>
     </style>
 
-    <style name="ThemeOverlay.LinkDeck.Font.Satoshi" parent="">
-        <item name="fontFamily">@font/font_satoshi</item>
-        <item name="android:fontFamily">@font/font_satoshi</item>
+    <style name="ThemeOverlay.LinkDeck.Font.Inter" parent="">
+        <item name="fontFamily">@font/font_inter</item>
+        <item name="android:fontFamily">@font/font_inter</item>
     </style>
 
     <style name="ThemeOverlay.LinkDeck.Font.Outfit" parent="">
@@ -109,14 +109,14 @@
         <item name="android:fontFamily">@font/font_outfit</item>
     </style>
 
-    <style name="ThemeOverlay.LinkDeck.Font.GeneralSans" parent="">
-        <item name="fontFamily">@font/font_general_sans</item>
-        <item name="android:fontFamily">@font/font_general_sans</item>
+    <style name="ThemeOverlay.LinkDeck.Font.Manrope" parent="">
+        <item name="fontFamily">@font/font_manrope</item>
+        <item name="android:fontFamily">@font/font_manrope</item>
     </style>
 
-    <style name="ThemeOverlay.LinkDeck.Font.CabinetGrotesk" parent="">
-        <item name="fontFamily">@font/font_cabinet_grotesk</item>
-        <item name="android:fontFamily">@font/font_cabinet_grotesk</item>
+    <style name="ThemeOverlay.LinkDeck.Font.DmSans" parent="">
+        <item name="fontFamily">@font/font_dm_sans</item>
+        <item name="android:fontFamily">@font/font_dm_sans</item>
     </style>
 
     <style name="ThemeOverlay.LinkDeck.Font.SpaceGrotesk" parent="">

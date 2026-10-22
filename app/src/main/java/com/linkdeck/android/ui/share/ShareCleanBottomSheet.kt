@@ -1,7 +1,5 @@
 package com.linkdeck.android.ui.share
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
@@ -21,6 +19,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.linkdeck.android.R
+import com.linkdeck.android.core.clipboard.ClipboardWriter
 import com.linkdeck.android.ui.chooser.ChooserActivity
 
 /**
@@ -134,8 +133,7 @@ class ShareCleanBottomSheet : BottomSheetDialogFragment() {
         btnCopy.setOnClickListener {
             val urlToCopy = if (isSharingOriginal) originalUrl else cleanedUrl
             val toastMsg = if (isSharingOriginal) R.string.share_original_toast_copied else R.string.share_clean_toast_copied
-            val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Link", urlToCopy))
+            ClipboardWriter.copy(requireContext(), "Link", urlToCopy)
             Toast.makeText(requireContext(), toastMsg, Toast.LENGTH_SHORT).show()
             dismiss()
         }

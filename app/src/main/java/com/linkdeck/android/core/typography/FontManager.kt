@@ -4,6 +4,7 @@ import android.app.Activity
 import androidx.annotation.FontRes
 import androidx.annotation.StyleRes
 import com.linkdeck.android.R
+import java.util.Locale
 
 /**
  * Curated typography catalog for LinkDeck offering System Default and 6 distinct modern typefaces.
@@ -22,12 +23,12 @@ enum class AppFont(
         fontRes = null,
         themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_System
     ),
-    SATOSHI(
-        key = "satoshi",
-        displayName = "Satoshi",
-        description = "Contemporary geometric neo-grotesque",
-        fontRes = R.font.font_satoshi,
-        themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_Satoshi
+    INTER(
+        key = "inter",
+        displayName = "Inter",
+        description = "Sans serif designed for screen readability",
+        fontRes = R.font.font_inter,
+        themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_Inter
     ),
     OUTFIT(
         key = "outfit",
@@ -36,19 +37,19 @@ enum class AppFont(
         fontRes = R.font.font_outfit,
         themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_Outfit
     ),
-    GENERAL_SANS(
-        key = "general_sans",
-        displayName = "General Sans",
-        description = "Clean, sharp modernist grotesque",
-        fontRes = R.font.font_general_sans,
-        themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_GeneralSans
+    MANROPE(
+        key = "manrope",
+        displayName = "Manrope",
+        description = "Geometric sans serif",
+        fontRes = R.font.font_manrope,
+        themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_Manrope
     ),
-    CABINET_GROTESK(
-        key = "cabinet_grotesk",
-        displayName = "Cabinet Grotesk",
-        description = "Distinctive high-character design",
-        fontRes = R.font.font_cabinet_grotesk,
-        themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_CabinetGrotesk
+    DM_SANS(
+        key = "dm_sans",
+        displayName = "DM Sans",
+        description = "Rounded sans serif",
+        fontRes = R.font.font_dm_sans,
+        themeOverlayRes = R.style.ThemeOverlay_LinkDeck_Font_DmSans
     ),
     SPACE_GROTESK(
         key = "space_grotesk",
@@ -67,7 +68,13 @@ enum class AppFont(
 
     companion object {
         fun fromKey(key: String?): AppFont {
-            return entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: SATOSHI
+            // Keep saved selections usable after replacing the restricted font files.
+            return when (key?.lowercase(Locale.ROOT)) {
+                "satoshi" -> INTER
+                "general_sans" -> MANROPE
+                "cabinet_grotesk" -> DM_SANS
+                else -> entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: INTER
+            }
         }
 
         fun applyFontTheme(activity: Activity, fontKey: String?) {

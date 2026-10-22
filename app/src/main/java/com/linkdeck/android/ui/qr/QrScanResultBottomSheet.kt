@@ -1,8 +1,6 @@
 package com.linkdeck.android.ui.qr
 
 import android.app.Dialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.content.Intent
@@ -22,6 +20,7 @@ import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
 import com.google.android.material.button.MaterialButton
 import com.linkdeck.android.R
+import com.linkdeck.android.core.clipboard.ClipboardWriter
 import com.linkdeck.android.core.qr.QrPayloadProcessor
 import com.linkdeck.android.core.qr.QrScanResult
 import com.linkdeck.android.core.security.LinkThreatWarning
@@ -191,9 +190,7 @@ class QrScanResultBottomSheet : BottomSheetDialogFragment() {
     }
 
     private fun copyToClipboard(text: String) {
-        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clip = ClipData.newPlainText("Scanned Content", text)
-        clipboard?.setPrimaryClip(clip)
+        ClipboardWriter.copy(requireContext(), "Scanned Content", text)
         Toast.makeText(requireContext(), R.string.link_copied_toast, Toast.LENGTH_SHORT).show()
     }
 

@@ -1,6 +1,5 @@
 package com.linkdeck.android.ui.inspector
 
-import android.content.Context
 import android.graphics.Color
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -13,6 +12,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.ViewModelProvider
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
@@ -29,6 +29,7 @@ import com.linkdeck.android.core.settings.AppSettingsStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.isActive
 
 /**
  * Ephemeral modal bottom sheet for inspecting link diagnostics, redirect chains,
@@ -37,13 +38,28 @@ import kotlinx.coroutines.withContext
 class LinkInspectorBottomSheet : BottomSheetDialogFragment() {
 
     private var inspectionData: LinkInspectionData? = null
+    private var initialEditorUrl: String? = null
+    private var initiallyEditing = false
+    private val session by lazy { ViewModelProvider(this)[LinkInspectorSession::class.java] }
     var onOpenOriginalRequested: ((SanitizedLink) -> Unit)? = null
+    var onUrlEdited: ((SanitizedLink) -> Unit)? = null
 
     private val settingsStore by lazy { AppSettingsStore(requireContext()) }
     private var cachedTlsResult: TlsInspectionResult? = null
 
+    override fun getTheme(): Int = R.style.Widget_LinkDeck_InspectorBottomSheetDialog
+
     fun setInspectionData(data: LinkInspectionData) {
         this.inspectionData = data
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        inspectionData?.let {
+            session.data = it
+            session.editorUrl = initialEditorUrl ?: it.effectiveDestination.rawUrl
+            session.isEditing = initiallyEditing
+        }
     }
 
     override fun onCreateDialog(savedInstanceState: Bundle?): android.app.Dialog {
@@ -59,6 +75,7 @@ class LinkInspectorBottomSheet : BottomSheetDialogFragment() {
                 sheet.setBackgroundResource(R.drawable.bg_bottom_sheet)
                 val behavior = BottomSheetBehavior.from(sheet)
                 behavior.skipCollapsed = true
+                behavior.state = BottomSheetBehavior.STATE_EXPANDED
             }
         }
         return dialog
@@ -74,16 +91,21 @@ class LinkInspectorBottomSheet : BottomSheetDialogFragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        val bottomPadding = view.paddingBottom
         ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
             val navBars = insets.getInsets(WindowInsetsCompat.Type.navigationBars())
-            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, navBars.bottom + 16)
+            val keyboard = insets.getInsets(WindowInsetsCompat.Type.ime())
+            v.setPadding(v.paddingLeft, v.paddingTop, v.paddingRight, maxOf(navBars.bottom, keyboard.bottom) + bottomPadding)
             insets
         }
 
-        val data = inspectionData ?: return
-
         view.findViewById<View>(R.id.btnInspectorClose)?.setOnClickListener {
             dismiss()
+        }
+        val data = session.data
+        if (data == null) {
+            dismiss()
+            return
         }
 
         // 1. On-Device Threat Warnings
@@ -92,6 +114,10 @@ class LinkInspectorBottomSheet : BottomSheetDialogFragment() {
         // 2. Final Destination & Original Link
         view.findViewById<TextView>(R.id.textInspectorDestinationUrl).text = UrlRedactor.redact(data.effectiveDestination)
         view.findViewById<TextView>(R.id.textInspectorOriginalUrl).text = UrlRedactor.redact(data.originalLink)
+        LinkInspectorUrlEditor.bind(view, session, WindowCompat.getInsetsController(requireDialog().window!!, view)) { link ->
+            dismiss()
+            onUrlEdited?.invoke(link)
+        }
 
         // 3. Connection Security & On-Demand TLS Inspector
         bindConnectionSecurity(view, data)
@@ -128,6 +154,8 @@ class LinkInspectorBottomSheet : BottomSheetDialogFragment() {
         val textError = root.findViewById<TextView>(R.id.textTlsError)
         val detailsContainer = root.findViewById<LinearLayout>(R.id.layoutCertificateDetails)
 
+        LinkInspectorSecurityBinder.renderCnameResult(root.context, root, null)
+
         val isHttp = data.effectiveDestination.scheme.equals("http", ignoreCase = true)
 
         if (isHttp) {
@@ -158,19 +186,24 @@ class LinkInspectorBottomSheet : BottomSheetDialogFragment() {
             btnInspect.visibility = View.GONE
             textError.visibility = View.GONE
             progress.visibility = View.VISIBLE
+            LinkInspectorSecurityBinder.renderCnameResult(root.context, root, null)
 
+            val appContext = requireContext().applicationContext
+            val inspectDns = settingsStore.isCnameDetectionEnabled
             viewLifecycleOwner.lifecycleScope.launch(Dispatchers.IO) {
                 val result = TlsCertificateInspector.inspect(data.effectiveDestination)
-                val appContext = requireContext().applicationContext
-                val cnameResult = if (settingsStore.isCnameDetectionEnabled) {
+                if (!isActive) return@launch
+                val cnameResult = if (inspectDns) {
                     CnameCloakingDetector.checkCname(data.effectiveDestination.host, appContext)
                 } else null
 
-                cachedTlsResult = result
                 withContext(Dispatchers.Main) {
+                    cachedTlsResult = result.takeIf { it is TlsInspectionResult.Success }
                     progress.visibility = View.GONE
-                    LinkInspectorSecurityBinder.renderTlsResult(requireContext(), root, result)
-                    cnameResult?.let { LinkInspectorSecurityBinder.renderCnameResult(requireContext(), root, it) }
+                    LinkInspectorSecurityBinder.renderTlsResult(root.context, root, result)
+                    LinkInspectorSecurityBinder.renderCnameResult(
+                        root.context, root, cnameResult.takeIf { settingsStore.isCnameDetectionEnabled }
+                    )
                 }
             }
         }
@@ -204,9 +237,15 @@ class LinkInspectorBottomSheet : BottomSheetDialogFragment() {
     companion object {
         const val TAG = "LinkInspectorBottomSheet"
 
-        fun newInstance(data: LinkInspectionData): LinkInspectorBottomSheet {
+        fun newInstance(
+            data: LinkInspectionData,
+            editorUrl: String = data.effectiveDestination.rawUrl,
+            startEditing: Boolean = false
+        ): LinkInspectorBottomSheet {
             return LinkInspectorBottomSheet().apply {
                 setInspectionData(data)
+                initialEditorUrl = editorUrl
+                initiallyEditing = startEditing
             }
         }
     }

@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/layoutInspectorUrlEditor"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="8dp"
+    android:orientation="vertical">
+
+    <com.google.android.material.textfield.TextInputLayout
+        android:id="@+id/layoutInspectorUrlInput"
+        style="@style/Widget.LinkDeck.TextInputLayout"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:hint="@string/inspector_edit_url_label"
+        app:helperText="@string/inspector_edit_url_hint">
+
+        <com.google.android.material.textfield.TextInputEditText
+            android:id="@+id/editInspectorUrl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="top|start"
+            android:importantForAutofill="no"
+            android:imeOptions="flagNoPersonalizedLearning"
+            android:inputType="textUri|textMultiLine|textNoSuggestions"
+            android:minLines="2"
+            android:maxLines="6"
+            android:saveEnabled="false" />
+
+    </com.google.android.material.textfield.TextInputLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnInspectorCancelEdit"
+            style="@style/Widget.LinkDeck.TextButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:singleLine="false"
+            android:lines="2"
+            android:minLines="1"
+            android:text="@string/btn_cancel" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnInspectorApplyUrl"
+            style="@style/Widget.LinkDeck.PrimaryButton"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:minHeight="48dp"
+            android:singleLine="false"
+            android:lines="2"
+            android:minLines="1"
+            android:text="@string/inspector_apply_url" />
+
+    </LinearLayout>
+
+</LinearLayout>

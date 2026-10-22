@@ -1,13 +1,21 @@
 package com.linkdeck.android.core.security
 
 import android.content.Context
+import com.linkdeck.android.core.network.NetworkSafetyChecker
+import okhttp3.Dns
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import java.net.InetAddress
+import java.net.Proxy
+import java.net.UnknownHostException
+import java.util.Locale
+import java.util.concurrent.TimeUnit
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
-import java.net.HttpURLConnection
-import java.net.URL
-import java.net.URLEncoder
 
 /**
  * On-demand DNS CNAME chain analyzer that detects third-party tracking cloaking.
@@ -18,7 +26,21 @@ import java.net.URLEncoder
 object CnameCloakingDetector {
 
     private const val DOH_ENDPOINT = "https://dns.quad9.net/dns-query"
-    private const val DOH_TIMEOUT_MS = 2500
+    private val client = OkHttpClient.Builder()
+        .followRedirects(false)
+        .followSslRedirects(false)
+        .proxy(Proxy.NO_PROXY)
+        .dns(object : Dns {
+            override fun lookup(hostname: String): List<InetAddress> {
+                val addresses = Dns.SYSTEM.lookup(hostname)
+                if (!NetworkSafetyChecker.areAddressesSafe(addresses)) throw UnknownHostException("Unsafe DNS resolver address")
+                return addresses
+            }
+        })
+        .connectTimeout(2500, TimeUnit.MILLISECONDS)
+        .readTimeout(2500, TimeUnit.MILLISECONDS)
+        .callTimeout(5, TimeUnit.SECONDS)
+        .build()
 
     data class CloakedTrackerSignature(val domainSuffix: String, val trackerName: String, val category: String = "Tracking")
 
@@ -101,62 +123,33 @@ object CnameCloakingDetector {
     fun checkCname(host: String, context: Context? = null): CnameResult {
         context?.let { loadSignatures(it) }
 
-        val cleanHost = host.trim().lowercase().substringBefore(':')
-        if (cleanHost.isBlank() || cleanHost == "localhost") {
+        val cleanHost = host.trim().lowercase(Locale.ROOT).removeSuffix(".")
+        if (cleanHost.isBlank() || cleanHost == "localhost" || cleanHost.contains(':')) {
             return CnameResult.DirectResolution
         }
-
-        try {
-            val encodedHost = URLEncoder.encode(cleanHost, "UTF-8")
-            val queryUrl = URL("$DOH_ENDPOINT?name=$encodedHost&type=CNAME")
-            val connection = queryUrl.openConnection() as HttpURLConnection
-            connection.connectTimeout = DOH_TIMEOUT_MS
-            connection.readTimeout = DOH_TIMEOUT_MS
-            connection.setRequestProperty("Accept", "application/dns-json")
-            connection.setRequestProperty("User-Agent", "LinkDeck/1.1 (Android Security Companion)")
-
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                return CnameResult.Error("DNS query HTTP ${connection.responseCode}")
+        if (!cleanHost.contains('.') || cleanHost.matches(Regex("[0-9.]+")) ||
+            listOf(".local", ".localhost", ".internal", ".test", ".invalid", ".example").any(cleanHost::endsWith)) {
+            return CnameResult.Error("DNS inspection requires a public hostname")
+        }
+        return try {
+            val body = DnsCnameMessage.query(cleanHost).toRequestBody("application/dns-message".toMediaType())
+            val request = Request.Builder().url(DOH_ENDPOINT).post(body)
+                .header("Accept", "application/dns-message").build()
+            val chain = client.newCall(request).execute().use { response ->
+                require(response.isSuccessful) { "DNS query HTTP ${response.code}" }
+                val source = response.body?.source() ?: error("Empty DNS response")
+                source.request(65536)
+                require(source.buffer.size <= 65535) { "DNS response is too large" }
+                DnsCnameMessage.canonicalNames(source.readByteArray(), cleanHost)
             }
-
-            val responseText = connection.inputStream.use { stream ->
-                BufferedReader(InputStreamReader(stream)).readText()
+            val detected = chain.firstNotNullOfOrNull { name -> findCloakedTracker(name)?.let { name to it } }
+            when {
+                detected != null -> CnameResult.CloakingDetected(detected.first, detected.second.trackerName)
+                chain.isNotEmpty() -> CnameResult.Clean(chain.last())
+                else -> CnameResult.DirectResolution
             }
-
-            val json = JSONObject(responseText)
-            val answers = json.optJSONArray("Answer")
-
-            if (answers == null || answers.length() == 0) {
-                return CnameResult.DirectResolution
-            }
-
-            var resolvedCname: String? = null
-            for (i in 0 until answers.length()) {
-                val answer = answers.getJSONObject(i)
-                val type = answer.optInt("type", 0)
-                // DNS type 5 corresponds to CNAME
-                if (type == 5) {
-                    val rawCname = answer.optString("data", "").trimEnd('.')
-                    if (rawCname.isNotBlank()) {
-                        resolvedCname = rawCname
-                        break
-                    }
-                }
-            }
-
-            if (resolvedCname == null) {
-                return CnameResult.DirectResolution
-            }
-
-            val matchedTracker = findCloakedTracker(resolvedCname)
-            return if (matchedTracker != null) {
-                CnameResult.CloakingDetected(cnameHost = resolvedCname, trackerName = matchedTracker.trackerName)
-            } else {
-                CnameResult.Clean(cnameHost = resolvedCname)
-            }
-
-        } catch (e: Exception) {
-            return CnameResult.Error(e.localizedMessage ?: "DNS resolution timed out")
+        } catch (error: Exception) {
+            CnameResult.Error(error.localizedMessage ?: "DNS lookup failed")
         }
     }
 
@@ -164,7 +157,7 @@ object CnameCloakingDetector {
      * Determines whether a given canonical hostname belongs to a known cloaked tracker signature.
      */
     fun findCloakedTracker(cnameHost: String): CloakedTrackerSignature? {
-        val lowerCname = cnameHost.lowercase()
+        val lowerCname = cnameHost.lowercase(Locale.ROOT)
         val activeSignatures = if (dynamicSignatures.isNotEmpty()) dynamicSignatures else BASELINE_TRACKERS
         return activeSignatures.firstOrNull { signature ->
             lowerCname == signature.domainSuffix || lowerCname.endsWith(".${signature.domainSuffix}")

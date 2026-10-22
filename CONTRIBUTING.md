@@ -8,7 +8,7 @@ Thank you for contributing to LinkDeck! We welcome contributions that uphold our
 
 - **Java Development Kit**: JDK 17
 - **Android SDK**: `compileSdk = 36`, `targetSdk = 36`, `minSdk = 29`
-- **Gradle**: Gradle 9.7.1 / AGP 8.7.3
+- **Gradle**: Gradle 8.13 / AGP 8.11.1
 
 ### Build & Test Commands
 ```bash
@@ -20,6 +20,10 @@ Thank you for contributing to LinkDeck! We welcome contributions that uphold our
 
 # Assemble release APK
 ./gradlew assembleRelease
+
+# Run Android lint and device tests
+./gradlew lintDebug lintRelease
+./gradlew connectedDebugAndroidTest
 ```
 
 ---
@@ -44,5 +48,5 @@ Thank you for contributing to LinkDeck! We welcome contributions that uphold our
 ## Pull Request Guidelines
 
 1. Fork the repository and create a feature branch (`git checkout -b feature/my-feature`).
-2. Ensure all unit tests pass (`./gradlew testDebugUnitTest`) and the project builds cleanly (`./gradlew assembleDebug assembleRelease`).
+2. Ensure unit tests, lint, and both build variants pass (`./gradlew testDebugUnitTest lintDebug lintRelease assembleDebug assembleRelease`). Run device tests for changes to Android behavior. See [compatibility testing](docs/android-compatibility.md) for the API and device checks.
 3. Submit a Pull Request with a clear summary of changes, rationale, and test results.

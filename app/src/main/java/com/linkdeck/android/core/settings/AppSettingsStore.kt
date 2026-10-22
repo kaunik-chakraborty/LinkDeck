@@ -26,10 +26,10 @@ class AppSettingsStore(private val prefs: SharedPreferences) {
         }
 
     /**
-     * Selected application typography font key (e.g. "satoshi", "outfit", "system").
+     * Selected application typography font key (e.g. "inter", "outfit", "system").
      */
     var appFontKey: String
-        get() = prefs.getString(KEY_APP_FONT, AppFont.SATOSHI.key) ?: AppFont.SATOSHI.key
+        get() = AppFont.fromKey(prefs.getString(KEY_APP_FONT, AppFont.INTER.key)).key
         set(value) {
             prefs.edit().putString(KEY_APP_FONT, value).apply()
         }

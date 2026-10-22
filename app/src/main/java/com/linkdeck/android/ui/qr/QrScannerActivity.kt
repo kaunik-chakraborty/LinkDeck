@@ -1,26 +1,18 @@
 package com.linkdeck.android.ui.qr
 
 import android.Manifest
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
-import android.graphics.ImageDecoder
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
-import android.os.VibrationEffect
-import android.os.Vibrator
-import android.os.VibratorManager
 import android.provider.Settings
 import android.view.View
+import android.view.HapticFeedbackConstants
 import android.widget.Toast
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.OptIn
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
@@ -29,10 +21,16 @@ import androidx.camera.view.PreviewView
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.linkdeck.android.R
 import com.linkdeck.android.core.qr.QrCodeDecoder
+import com.linkdeck.android.core.qr.CameraLuminance
+import com.linkdeck.android.core.qr.GalleryQrDecoder
 import com.linkdeck.android.ui.base.BaseActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -191,6 +189,10 @@ class QrScannerActivity : BaseActivity() {
         if (!isScanningPaused.compareAndSet(false, true)) return
 
         runOnUiThread {
+            if (isFinishing || isDestroyed || supportFragmentManager.isStateSaved) {
+                isScanningPaused.set(false)
+                return@runOnUiThread
+            }
             triggerHapticFeedback()
             val sheet = QrScanResultBottomSheet.newInstance(payload)
             sheet.onDismissCallback = {
@@ -201,29 +203,15 @@ class QrScannerActivity : BaseActivity() {
     }
 
     private fun decodeFromGalleryUri(uri: Uri) {
-        val bitmap = runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                val source = ImageDecoder.createSource(contentResolver, uri)
-                ImageDecoder.decodeBitmap(source) { decoder, _, _ ->
-                    decoder.isMutableRequired = true
-                }
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.Default) { GalleryQrDecoder.decode(contentResolver, uri) }
+            val decodedText = result.getOrNull()
+            if (!decodedText.isNullOrBlank()) {
+                onQrCodeDetected(decodedText)
             } else {
-                contentResolver.openInputStream(uri)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)
-                }
+                val message = if (result.isFailure) R.string.qr_scanner_gallery_read_err else R.string.qr_scanner_gallery_err
+                Toast.makeText(this@QrScannerActivity, message, Toast.LENGTH_SHORT).show()
             }
-        }.getOrNull()
-
-        if (bitmap == null) {
-            Toast.makeText(this, R.string.qr_scanner_gallery_read_err, Toast.LENGTH_SHORT).show()
-            return
-        }
-
-        val decodedText = QrCodeDecoder.decodeBitmap(bitmap)
-        if (!decodedText.isNullOrBlank()) {
-            onQrCodeDetected(decodedText)
-        } else {
-            Toast.makeText(this, R.string.qr_scanner_gallery_err, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -237,17 +225,7 @@ class QrScannerActivity : BaseActivity() {
     }
 
     private fun triggerHapticFeedback() {
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val manager = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                manager?.defaultVibrator?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
-            } else {
-                @Suppress("DEPRECATION")
-                val vibrator = getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-                @Suppress("DEPRECATION")
-                vibrator?.vibrate(50L)
-            }
-        } catch (_: Exception) {}
+        previewView.performHapticFeedback(HapticFeedbackConstants.CONTEXT_CLICK)
     }
 
     override fun onDestroy() {
@@ -259,28 +237,18 @@ class QrScannerActivity : BaseActivity() {
         private val onDecoded: (String) -> Unit
     ) : ImageAnalysis.Analyzer {
 
-        @OptIn(ExperimentalGetImage::class)
         override fun analyze(imageProxy: ImageProxy) {
-            val image = imageProxy.image
-            val plane = image?.planes?.firstOrNull()
-            if (image == null || plane == null) {
+            try {
+                val plane = imageProxy.planes.firstOrNull() ?: return
+                val width = imageProxy.width
+                val height = imageProxy.height
+                val luminance = CameraLuminance.unpack(
+                    plane.buffer, width, height, plane.rowStride, plane.pixelStride
+                ) ?: return
+                QrCodeDecoder.decodeLuminance(luminance, width, height)?.takeIf { it.isNotBlank() }?.let(onDecoded)
+            } finally {
                 imageProxy.close()
-                return
             }
-
-            val buffer = plane.buffer
-            val yBytes = ByteArray(buffer.remaining())
-            buffer.get(yBytes)
-
-            val width = image.width
-            val height = image.height
-
-            val decoded = QrCodeDecoder.decodeLuminance(yBytes, width, height)
-            if (!decoded.isNullOrBlank()) {
-                onDecoded(decoded)
-            }
-
-            imageProxy.close()
         }
     }
 }

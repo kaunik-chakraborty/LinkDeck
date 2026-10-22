@@ -69,10 +69,10 @@
     <string name="inspector_title">Link details</string>
     <string name="inspector_section_original">Original link</string>
     <string name="inspector_section_redirects">Redirect chain</string>
-    <string name="inspector_section_destination">Final destination</string>
+    <string name="inspector_section_destination">Destination URL</string>
     <string name="inspector_section_tracking">Tracking protection</string>
     <string name="inspector_section_routing">Routing decision</string>
-    <string name="inspector_no_redirects">Direct link (no redirects)</string>
+    <string name="inspector_no_redirects">No redirect hops recorded</string>
     <string name="inspector_redirect_hop">Hop %1$d: HTTP %2$d</string>
     <string name="inspector_redirect_blocked">Destination was blocked for your safety</string>
     <string name="inspector_redirect_loop">Redirect loop detected</string>
@@ -80,11 +80,16 @@
     <string name="inspector_redirect_timeout">Check timed out</string>
     <string name="inspector_redirect_unreachable">Destination could not be reached</string>
     <string name="inspector_tracking_cleaned">Removed %1$d tracking parameter(s)</string>
-    <string name="inspector_tracking_none">No tracking parameters detected</string>
+    <string name="inspector_tracking_none">No tracking parameters removed</string>
     <string name="inspector_rule_matched">Matched custom rule for %1$s</string>
     <string name="inspector_pref_matched">Using saved choice for %1$s</string>
     <string name="inspector_manual_choice">Manual selection</string>
     <string name="inspector_btn_inspect">Inspect</string>
+    <string name="action_copy_url">Copy URL</string>
+    <string name="action_edit_url">Edit URL</string>
+    <string name="inspector_edit_url_label">URL</string>
+    <string name="inspector_edit_url_hint">Apply to check this URL and choose an app.</string>
+    <string name="inspector_apply_url">Apply URL</string>
     <string name="btn_done">Done</string>
 
     <!-- Settings Activity (V1 Expansion) -->
@@ -106,7 +111,7 @@
     <string name="setting_share_cleaning_title">Share sheet link cleaner</string>
     <string name="setting_share_cleaning_desc">Strip tracking parameters when sharing links to LinkDeck from other apps.</string>
     <string name="setting_cname_detection_title">CNAME cloaking detection</string>
-    <string name="setting_cname_detection_desc">Inspect DNS CNAME chains to detect third-party trackers disguised as first-party subdomains.</string>
+    <string name="setting_cname_detection_desc">Send destination hostnames to Quad9 during certificate inspection to check for disguised trackers. On by default.</string>
     <string name="setting_de_amping_title">Automatic De-AMPing</string>
     <string name="setting_de_amping_desc">Unwrap Google AMP and cached links into direct canonical publisher URLs.</string>
     <string name="badge_de_amped">De-AMPed</string>
@@ -118,11 +123,11 @@
     <string name="tile_clean_clipboard_label">Clean Clipboard</string>
     <string name="tile_clean_clipboard_subtitle">Strip tracking &amp; AMP</string>
     <string name="tile_clean_clipboard_cleaned">Cleaned!</string>
-    <string name="tile_clean_clipboard_already_clean">Already clean</string>
+    <string name="tile_clean_clipboard_already_clean">Unchanged</string>
     <string name="toast_clipboard_empty">Clipboard is empty</string>
     <string name="toast_clipboard_no_link">No link found on clipboard</string>
     <string name="toast_clipboard_invalid_link">Invalid link on clipboard</string>
-    <string name="toast_clipboard_already_clean">Link is already clean</string>
+    <string name="toast_clipboard_already_clean">Link unchanged</string>
     <string name="toast_clipboard_cleaned_link">Clean link copied to clipboard</string>
     <string name="toast_clipboard_params_removed">Removed %1$d tracking parameter(s)</string>
     <string name="toast_clipboard_deamped">De-AMPed and copied to clipboard</string>
@@ -135,7 +140,7 @@
     <string name="share_clean_btn_copy">Copy to Clipboard</string>
     <string name="share_clean_btn_open">Open via LinkDeck</string>
     <string name="share_clean_params_removed">Removed %1$d tracking parameter: %2$s</string>
-    <string name="share_clean_no_params">Clean link (no tracking detected)</string>
+    <string name="share_clean_no_params">No tracking parameters removed</string>
     <string name="share_clean_toast_copied">Clean link copied to clipboard</string>
     <string name="share_clean_no_link_found">No web link found in shared text</string>
     <string name="share_clean_invalid_link">Invalid or unsupported web link</string>
@@ -161,8 +166,13 @@
     <string name="inspector_threats_title">Security alert</string>
     <string name="inspector_btn_inspect_tls">Inspect Certificate</string>
     <string name="inspector_tls_inspecting">Connecting &amp; verifying TLS handshake…</string>
-    <string name="inspector_tls_secure">HTTPS Encrypted Connection</string>
-    <string name="inspector_tls_secure_desc">Connection is encrypted with an authenticated server certificate.</string>
+    <string name="inspector_tls_secure">HTTPS address</string>
+    <string name="inspector_tls_secure_desc">The server certificate has not been checked. Inspect it to verify the hostname and trust chain.</string>
+    <string name="inspector_tls_verified">Certificate verified</string>
+    <string name="inspector_tls_verified_desc">The server certificate is trusted and matches this hostname.</string>
+    <string name="inspector_tls_failed">Certificate verification failed</string>
+    <string name="inspector_tls_failed_desc">This connection could not be authenticated. Review the error below.</string>
+    <string name="inspector_tls_incomplete">Certificate check incomplete</string>
     <string name="inspector_tls_insecure">HTTP Unencrypted Connection</string>
     <string name="inspector_tls_insecure_desc">Connection uses plain unencrypted HTTP. Transport data can be monitored or modified.</string>
     <string name="inspector_tls_handshake_failed">TLS Verification Issue</string>
@@ -213,7 +223,9 @@
     <string name="setting_github_desc">Star the project or view source code on GitHub</string>
     <string name="github_repo_url">https://github.com/kaunik-chakraborty/LinkDeck</string>
     <string name="setting_version_title">Version</string>
-    <string name="setting_version_desc">1.4.2 (Release)</string>
+    <string name="setting_version_desc">1.4.3 (Release)</string>
+    <string name="inspector_cname_failed_title">DNS check unavailable</string>
+    <string name="inspector_tls_protocol_unavailable">Protocol details unavailable</string>
     <string name="setting_license_title">License</string>
     <string name="setting_license_desc">Open source (Apache License 2.0)</string>
     <string name="setting_privacy_title">Privacy &amp; Security</string>

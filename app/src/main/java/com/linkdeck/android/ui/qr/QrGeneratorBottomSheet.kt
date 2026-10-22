@@ -1,9 +1,8 @@
 package com.linkdeck.android.ui.qr
 
 import android.app.Dialog
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
+import android.content.ClipboardManager
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -27,6 +26,7 @@ import com.google.android.material.checkbox.MaterialCheckBox
 import com.google.android.material.chip.Chip
 import com.google.android.material.textfield.TextInputEditText
 import com.linkdeck.android.R
+import com.linkdeck.android.core.clipboard.ClipboardWriter
 import com.linkdeck.android.core.cleaner.TrackingParameterCleaner
 import com.linkdeck.android.core.cleaner.rules.CustomParameterRulesStore
 import com.linkdeck.android.core.deamp.DeAmpEngine
@@ -219,9 +219,7 @@ class QrGeneratorBottomSheet : BottomSheetDialogFragment() {
     }
 
     private fun copyUrlToClipboard(content: String) {
-        val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-        val clip = ClipData.newPlainText("LinkDeck QR", content)
-        clipboard?.setPrimaryClip(clip)
+        ClipboardWriter.copy(requireContext(), "LinkDeck QR", content)
         Toast.makeText(requireContext(), R.string.link_copied_toast, Toast.LENGTH_SHORT).show()
     }
 

@@ -1,0 +1,237 @@
+[
+  {
+    "ruleId": "analytics-identifiers",
+    "input": "https://example.com/item?__hstc=a&cm_mmca15=b&id=42",
+    "expected": "https://example.com/item?id=42"
+  },
+  {
+    "ruleId": "campaign-namespaces",
+    "input": "https://example.com/?utm_source=a&mtm_campaign=b&piwik_kwd=c&q=android",
+    "expected": "https://example.com/?q=android"
+  },
+  {
+    "ruleId": "commerce-campaign-fields",
+    "input": "https://example.com/?cq_src=google&thg_ppc_campaign=ad&product_id=",
+    "expected": "https://example.com/?product_id="
+  },
+  {
+    "ruleId": "email-campaign-fields",
+    "input": "https://example.com/article?mkt_tok=a&ck_subscriber_id=b&page=2",
+    "expected": "https://example.com/article?page=2"
+  },
+  {
+    "ruleId": "hive-campaign-fields",
+    "input": "https://example.com/article?h_sid=a&h_slt=b&id=7",
+    "expected": "https://example.com/article?id=7"
+  },
+  {
+    "ruleId": "amazon-product-attribution",
+    "input": "https://www.amazon.in/dp/TEST000001?mcid=ad&hvadid=1&psc=1&th=1&smid=SELLER",
+    "expected": "https://www.amazon.in/dp/TEST000001?psc=1&th=1&smid=SELLER"
+  },
+  {
+    "ruleId": "ebay-item-attribution",
+    "input": "https://www.ebay.com/itm/123?mkevt=1&mkcid=2&var=456",
+    "expected": "https://www.ebay.com/itm/123?var=456"
+  },
+  {
+    "ruleId": "youtube-video-sharing",
+    "input": "https://www.youtube.com/watch?v=abc&si=x&feature=share&list=PL123&t=90",
+    "expected": "https://www.youtube.com/watch?v=abc&list=PL123&t=90"
+  },
+  {
+    "ruleId": "youtube-short-links",
+    "input": "https://youtu.be/abc?si=x&t=90",
+    "expected": "https://youtu.be/abc?t=90"
+  },
+  {
+    "ruleId": "spotify-sharing",
+    "input": "https://open.spotify.com/track/abc?si=x&context=spotify%3Aalbum%3Aabc",
+    "expected": "https://open.spotify.com/track/abc?context=spotify%3Aalbum%3Aabc"
+  },
+  {
+    "ruleId": "instagram-sharing",
+    "input": "https://www.instagram.com/p/abc/?igsh=x&img_index=2",
+    "expected": "https://www.instagram.com/p/abc/?img_index=2"
+  },
+  {
+    "ruleId": "facebook-sharing",
+    "input": "https://www.facebook.com/photo.php?fbid=123&set=a.456&mibextid=x",
+    "expected": "https://www.facebook.com/photo.php?fbid=123&set=a.456"
+  },
+  {
+    "ruleId": "twitter-referrals",
+    "input": "https://x.com/user?ref_src=x&lang=en",
+    "expected": "https://x.com/user?lang=en"
+  },
+  {
+    "ruleId": "twitter-status-sharing",
+    "input": "https://x.com/user/status/123?s=46&t=x&lang=en",
+    "expected": "https://x.com/user/status/123?lang=en"
+  },
+  {
+    "ruleId": "reddit-sharing",
+    "input": "https://www.reddit.com/r/android/comments/abc/?share_id=x&ref=share&sort=new&context=3",
+    "expected": "https://www.reddit.com/r/android/comments/abc/?sort=new&context=3"
+  },
+  {
+    "ruleId": "linkedin-referrals",
+    "input": "https://www.linkedin.com/company/example?trk=x&id=7",
+    "expected": "https://www.linkedin.com/company/example?id=7"
+  },
+  {
+    "ruleId": "linkedin-profiles",
+    "input": "https://www.linkedin.com/in/example?trackingCode=x&original_referer=y&locale=en_US",
+    "expected": "https://www.linkedin.com/in/example?locale=en_US"
+  },
+  {
+    "ruleId": "linkedin-job-posts",
+    "input": "https://www.linkedin.com/jobs/view/123?refId=x&trackingId=y&currentJobId=123",
+    "expected": "https://www.linkedin.com/jobs/view/123?currentJobId=123"
+  },
+  {
+    "ruleId": "linkedin-posts",
+    "input": "https://www.linkedin.com/posts/example?rcm=x&locale=en_US",
+    "expected": "https://www.linkedin.com/posts/example?locale=en_US"
+  },
+  {
+    "ruleId": "tiktok-sharing",
+    "input": "https://www.tiktok.com/@example/video/123?_t=x&lang=en",
+    "expected": "https://www.tiktok.com/@example/video/123?lang=en"
+  },
+  {
+    "ruleId": "aliexpress-items",
+    "input": "https://www.aliexpress.com/item/123.html?spm=x&pdp_npi=y&sku_id=456",
+    "expected": "https://www.aliexpress.com/item/123.html?sku_id=456"
+  },
+  {
+    "ruleId": "google-search",
+    "input": "https://www.google.co.in/search?q=android&tbm=nws&start=20&ved=x&ei=y",
+    "expected": "https://www.google.co.in/search?q=android&tbm=nws&start=20"
+  },
+  {
+    "ruleId": "medium-referrals",
+    "input": "https://medium.com/@example/article-123?source=x&page=2",
+    "expected": "https://medium.com/@example/article-123?page=2"
+  },
+  {
+    "ruleId": "search-referrals",
+    "input": "https://search.brave.com/search?q=android&source=web&offset=1",
+    "expected": "https://search.brave.com/search?q=android&offset=1"
+  },
+  {
+    "ruleId": "threads-sharing",
+    "input": "https://www.threads.net/@example/post/abc?xmt=x&hl=en",
+    "expected": "https://www.threads.net/@example/post/abc?hl=en"
+  },
+  {
+    "ruleId": "imdb-referrals",
+    "input": "https://www.imdb.com/title/tt123/?ref_=x&pf_rd_p=y&sort=userRating",
+    "expected": "https://www.imdb.com/title/tt123/?sort=userRating"
+  },
+  {
+    "ruleId": "goodreads-book-search",
+    "input": "https://www.goodreads.com/book/show/123?from_search=true&qid=x&edition=456",
+    "expected": "https://www.goodreads.com/book/show/123?edition=456"
+  },
+  {
+    "ruleId": "paramount-network-attribution",
+    "input": "https://www.cnet.com/tech/example/?ftag=x&intcid=y&page=2",
+    "expected": "https://www.cnet.com/tech/example/?page=2"
+  },
+  {
+    "ruleId": "washington-post-attribution",
+    "input": "https://www.washingtonpost.com/technology/example/?itid=x&page=2",
+    "expected": "https://www.washingtonpost.com/technology/example/?page=2"
+  },
+  {
+    "ruleId": "guardian-attribution",
+    "input": "https://www.theguardian.com/technology/example?CMP=share&page=2",
+    "expected": "https://www.theguardian.com/technology/example?page=2"
+  },
+  {
+    "ruleId": "publisher-campaigns",
+    "input": "https://techcrunch.com/example/?tpcc=x&page=2",
+    "expected": "https://techcrunch.com/example/?page=2"
+  },
+  {
+    "ruleId": "humblebundle-campaigns",
+    "input": "https://www.humblebundle.com/books/example?hmb_campaign=x&hmb_source=y&bundle=123",
+    "expected": "https://www.humblebundle.com/books/example?bundle=123"
+  },
+  {
+    "ruleId": "songkick-campaigns",
+    "input": "https://www.songkick.com/concerts/123?deep_link_campaign=x&deep_link_source=y&date=2026-10-16",
+    "expected": "https://www.songkick.com/concerts/123?date=2026-10-16"
+  },
+  {
+    "ruleId": "gofundme-attribution",
+    "input": "https://www.gofundme.com/f/example?attribution_id=x&lang=en",
+    "expected": "https://www.gofundme.com/f/example?lang=en"
+  },
+  {
+    "ruleId": "eventbrite-campaigns",
+    "input": "https://www.eventbrite.com/e/example-123?utm-source=share&utm-medium=social&discount=CODE",
+    "expected": "https://www.eventbrite.com/e/example-123?discount=CODE"
+  },
+  {
+    "ruleId": "amazon-product-attribution",
+    "input": "https://www.amazon.in/s?keywords=sample&rh=p_89%3AEXAMPLE&s=price-asc-rank&smid=SELLER",
+    "expected": "https://www.amazon.in/s?keywords=sample&rh=p_89%3AEXAMPLE&s=price-asc-rank&smid=SELLER"
+  },
+  {
+    "ruleId": "youtube-video-sharing",
+    "input": "https://example.com/watch?v=abc&si=required&feature=required",
+    "expected": "https://example.com/watch?v=abc&si=required&feature=required"
+  },
+  {
+    "ruleId": "twitter-status-sharing",
+    "input": "https://x.com/search?q=android&s=typed_query&t=required",
+    "expected": "https://x.com/search?q=android&s=typed_query&t=required"
+  },
+  {
+    "ruleId": "twitter-referrals",
+    "input": "https://x.com/i/redirect?ref_src=required&ref_url=https%3A%2F%2Fexample.com",
+    "expected": "https://x.com/i/redirect?ref_src=required&ref_url=https%3A%2F%2Fexample.com"
+  },
+  {
+    "ruleId": "hive-campaign-fields",
+    "input": "https://app.hive.co/view?h_sid=required&h_slt=required",
+    "expected": "https://app.hive.co/view?h_sid=required&h_slt=required"
+  },
+  {
+    "ruleId": "email-campaign-fields",
+    "input": "https://example.com/%75nsubscribe?mkt_tok=required&ck_subscriber_id=required",
+    "expected": "https://example.com/%75nsubscribe?mkt_tok=required&ck_subscriber_id=required"
+  },
+  {
+    "ruleId": "analytics-identifiers",
+    "input": "https://example.com/download?X-Amz-Signature=abc&utm_source=required",
+    "expected": "https://example.com/download?X-Amz-Signature=abc&utm_source=required"
+  },
+  {
+    "ruleId": "analytics-identifiers",
+    "input": "https://example.com/login?code=abc&state=def&fbclid=required",
+    "expected": "https://example.com/login?code=abc&state=def&fbclid=required"
+  },
+  {
+    "ruleId": "goodreads-book-search",
+    "input": "https://example.com/book/show/123?qid=required&rank=required",
+    "expected": "https://example.com/book/show/123?qid=required&rank=required"
+  },
+  {
+    "ruleId": "google-search",
+    "input": "https://www.google.com/search?q=android&tbm=isch&tbs=isz%3Al&udm=2&start=20&hl=hi",
+    "expected": "https://www.google.com/search?q=android&tbm=isch&tbs=isz%3Al&udm=2&start=20&hl=hi"
+  },
+  {
+    "ruleId": "amazon-product-attribution",
+    "input": "https://www.amazon.in/dp/TEST000001?psc=1&th=1&smid=SELLER&ref=required&content-id=required",
+    "expected": "https://www.amazon.in/dp/TEST000001?psc=1&th=1&smid=SELLER&ref=required&content-id=required"
+  },
+  {
+    "ruleId": "eventbrite-campaigns",
+    "input": "https://example.com/?utm-source=required&discount=CODE",
+    "expected": "https://example.com/?utm-source=required&discount=CODE"
+  }
+]

@@ -1,7 +1,5 @@
 package com.linkdeck.android.ui.chooser
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.DialogInterface
 import android.graphics.Color
@@ -19,9 +17,9 @@ import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomsheet.BottomSheetBehavior
 import com.google.android.material.bottomsheet.BottomSheetDialog
 import com.google.android.material.bottomsheet.BottomSheetDialogFragment
-import com.google.android.material.button.MaterialButton
 import com.google.android.material.checkbox.MaterialCheckBox
 import com.linkdeck.android.R
+import com.linkdeck.android.core.clipboard.ClipboardWriter
 import com.linkdeck.android.core.inspector.LinkInspectionData
 import com.linkdeck.android.core.model.AppTarget
 import com.linkdeck.android.core.model.SanitizedLink
@@ -53,6 +51,8 @@ class ChooserBottomSheet : BottomSheetDialogFragment() {
     var onTargetLaunchRequested: ((AppTarget, SanitizedLink, Boolean) -> Unit)? = null
     var onShareRequested: ((ShareTarget, SanitizedLink) -> Unit)? = null
     var onOpenOriginalRequested: ((SanitizedLink) -> Unit)? = null
+    var onUrlEdited: ((SanitizedLink) -> Unit)? = null
+    var onOriginalSelectionChanged: ((Boolean) -> Unit)? = null
     var onDismissed: (() -> Unit)? = null
 
     fun setLoadingData(link: SanitizedLink) {
@@ -65,16 +65,19 @@ class ChooserBottomSheet : BottomSheetDialogFragment() {
         updateView()
     }
 
-    fun setLinkData(
-        link: SanitizedLink, openTargets: List<AppTarget>, shareTargets: List<ShareTarget> = emptyList(),
-        originalLink: SanitizedLink? = null, wasCleaned: Boolean = false, wasDeAmped: Boolean = false,
-        inspectionData: LinkInspectionData? = null, allowRememberChoices: Boolean = true
-    ) {
-        this.sanitizedLink = link; this.originalLink = originalLink
-        this.openTargets = openTargets; this.shareTargets = shareTargets
-        this.isLoading = false; this.wasCleaned = wasCleaned; this.wasDeAmped = wasDeAmped
-        this.allowRememberChoices = allowRememberChoices; this.inspectionData = inspectionData
-        this.errorMessage = null; this.selectedOpenTarget = null; this.isUsingOriginal = false
+    internal fun setLinkData(content: ChooserContent, usingOriginal: Boolean = false) {
+        sanitizedLink = content.link
+        originalLink = content.originalLink
+        openTargets = content.openTargets
+        shareTargets = content.shareTargets
+        isLoading = false
+        wasCleaned = content.wasCleaned
+        wasDeAmped = content.wasDeAmped
+        allowRememberChoices = content.allowRememberChoices
+        inspectionData = content.inspectionData
+        errorMessage = null
+        selectedOpenTarget = null
+        isUsingOriginal = usingOriginal
         updateView()
     }
 
@@ -99,7 +102,10 @@ class ChooserBottomSheet : BottomSheetDialogFragment() {
             val bottomSheet = dialog.findViewById<View>(com.google.android.material.R.id.design_bottom_sheet)
             bottomSheet?.let { sheet ->
                 sheet.setBackgroundResource(R.drawable.bg_bottom_sheet)
-                BottomSheetBehavior.from(sheet).skipCollapsed = true
+                BottomSheetBehavior.from(sheet).apply {
+                    skipCollapsed = true
+                    state = BottomSheetBehavior.STATE_EXPANDED
+                }
             }
         }
         return dialog
@@ -116,6 +122,8 @@ class ChooserBottomSheet : BottomSheetDialogFragment() {
             insets
         }
         updateView()
+        (childFragmentManager.findFragmentByTag(LinkInspectorBottomSheet.TAG) as? LinkInspectorBottomSheet)
+            ?.let(::bindInspectorCallbacks)
     }
 
     private fun getActiveLink(): SanitizedLink? {
@@ -173,12 +181,14 @@ class ChooserBottomSheet : BottomSheetDialogFragment() {
             cbOriginal.isChecked = isUsingOriginal
             cbOriginal.setOnCheckedChangeListener { _, isChecked ->
                 isUsingOriginal = isChecked
+                onOriginalSelectionChanged?.invoke(isChecked)
                 val active = getActiveLink() ?: currentLink
                 root.findViewById<TextView>(R.id.textHost).text = active.host
                 root.findViewById<TextView>(R.id.textPath).text = UrlRedactor.truncateForDisplay(active.path.ifEmpty { "/" })
                 textRedirectSource.visibility = if (!isChecked && orig != null && orig.host != currentLink.host) View.VISIBLE else View.GONE
                 root.findViewById<TextView>(R.id.textCleanedBadge).visibility = if (wasCleaned && !isChecked) View.VISIBLE else View.GONE
                 root.findViewById<TextView?>(R.id.textDeAmpedBadge)?.visibility = if (wasDeAmped && !isChecked) View.VISIBLE else View.GONE
+                bindThreats(root, active)
                 val toastMsg = if (isChecked) R.string.toast_using_original_link else R.string.toast_using_cleaned_link
                 Toast.makeText(requireContext(), toastMsg, Toast.LENGTH_SHORT).show()
             }
@@ -207,21 +217,11 @@ class ChooserBottomSheet : BottomSheetDialogFragment() {
 
     private fun bindActions(root: View, currentLink: SanitizedLink) {
         root.findViewById<View>(R.id.btnInspectLink).setOnClickListener {
-            inspectionData?.let { data ->
-                val inspector = LinkInspectorBottomSheet.newInstance(data)
-                inspector.onOpenOriginalRequested = { origLink ->
-                    isUsingOriginal = true
-                    updateView()
-                    val selected = selectedOpenTarget
-                    if (selected != null) {
-                        onTargetLaunchRequested?.invoke(selected, origLink, false)
-                    } else {
-                        Toast.makeText(requireContext(), R.string.toast_using_original_link, Toast.LENGTH_SHORT).show()
-                        onOpenOriginalRequested?.invoke(origLink)
-                    }
-                }
-                inspector.show(parentFragmentManager, LinkInspectorBottomSheet.TAG)
-            }
+            showInspector(startEditing = false)
+        }
+        root.findViewById<View>(R.id.btnEditLink).apply {
+            isEnabled = !isLoading && inspectionData != null
+            setOnClickListener { showInspector(startEditing = true) }
         }
 
         root.findViewById<View>(R.id.btnShowQr).setOnClickListener {
@@ -231,10 +231,41 @@ class ChooserBottomSheet : BottomSheetDialogFragment() {
         }
 
         root.findViewById<View>(R.id.btnCopyLink).setOnClickListener {
-            val clipboard = requireContext().getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            clipboard.setPrimaryClip(ClipData.newPlainText("Link", (getActiveLink() ?: currentLink).rawUrl))
+            ClipboardWriter.copy(requireContext(), "Link", (getActiveLink() ?: currentLink).rawUrl)
             Toast.makeText(requireContext(), R.string.link_copied_toast, Toast.LENGTH_SHORT).show()
         }
+    }
+
+    private fun showInspector(startEditing: Boolean) {
+        val data = inspectionData ?: return
+        if (childFragmentManager.findFragmentByTag(LinkInspectorBottomSheet.TAG) != null) return
+        val editorUrl = if (startEditing) getActiveLink()?.rawUrl else null
+        val inspector = LinkInspectorBottomSheet.newInstance(
+            data, editorUrl ?: data.effectiveDestination.rawUrl, startEditing
+        )
+        bindInspectorCallbacks(inspector)
+        inspector.show(childFragmentManager, LinkInspectorBottomSheet.TAG)
+    }
+
+    private fun bindInspectorCallbacks(inspector: LinkInspectorBottomSheet) {
+        inspector.onUrlEdited = { link -> onUrlEdited?.invoke(link) }
+        inspector.onOpenOriginalRequested = { origLink ->
+            isUsingOriginal = true
+            onOriginalSelectionChanged?.invoke(true)
+            updateView()
+            val selected = selectedOpenTarget
+            if (selected != null) {
+                onTargetLaunchRequested?.invoke(selected, origLink, false)
+            } else {
+                Toast.makeText(requireContext(), R.string.toast_using_original_link, Toast.LENGTH_SHORT).show()
+                onOpenOriginalRequested?.invoke(origLink)
+            }
+        }
+    }
+
+    fun dismissInspector() {
+        (childFragmentManager.findFragmentByTag(LinkInspectorBottomSheet.TAG) as? LinkInspectorBottomSheet)
+            ?.dismissAllowingStateLoss()
     }
 
     private fun bindTargets(root: View, currentLink: SanitizedLink) {
