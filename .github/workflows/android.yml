@@ -31,12 +31,16 @@ jobs:
         run: |
           python3 -m unittest discover -s tools -p 'test_*.py'
           python3 tools/check_apk_compatibility.py app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Check release optimization
+        run: python3 tools/check_release_optimization.py app/build/outputs/bundle/release/app-release.aab
       - name: Upload build reports
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: build-reports
-          path: app/build/reports/
+          path: |
+            app/build/reports/
+            app/build/outputs/mapping/release/
 
   compatibility:
     runs-on: ubuntu-24.04

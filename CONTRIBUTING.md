@@ -21,10 +21,16 @@ Thank you for contributing to LinkDeck! We welcome contributions that uphold our
 # Assemble release APK
 ./gradlew assembleRelease
 
+# Build the release bundle and check its R8 metadata
+./gradlew bundleRelease
+python3 tools/check_release_optimization.py app/build/outputs/bundle/release/app-release.aab
+
 # Run Android lint and device tests
 ./gradlew lintDebug lintRelease
 ./gradlew connectedDebugAndroidTest
 ```
+
+Release builds enable R8 and resource shrinking. Test the optimized release APK before publishing, including an upgrade with existing settings and rules. Keep the matching `mapping.txt` for release crash reports. See the [release checklist](docs/play-release.md).
 
 ---
 

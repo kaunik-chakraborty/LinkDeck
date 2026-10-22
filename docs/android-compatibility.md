@@ -25,6 +25,8 @@ An APK generated from the release AAB was also checked on Android 16. The minifi
 
 Local verification on October 23, 2026 passed 323 unit tests and all 20 device tests on both Android 10 and Android 16. The additional tests cover hiding the entire DNS CNAME section when disabled, retaining that behavior after activity recreation, and showing or clearing DNS results. These UI tests use synthetic certificate and DNS results. Settings tests verify the enabled default, reset behavior, and preservation of saved choices. Debug lint reported zero errors and 241 warnings.
 
+The optimized version 1.4.4 release was checked separately on Android 10 and Android 16 emulators on October 23, 2026. A locally rebuilt, unoptimized version code 8 APK and the optimized code 9 APK used the same temporary test signer. Upgrade checks retained onboarding, disabled routing/redirect/DNS preferences, and a custom parameter rule. The optimized APK passed URL cleaning and edit/apply, live certificate verification with the DNS section disabled, font selection, routing-editor inflation, QR generation and image sharing, camera startup, and rotation. These runs recorded no app crashes. Production signing and physical-device checks remain separate release steps.
+
 Run locally with:
 
 ```sh
